@@ -1,0 +1,2049 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" id="theme-color-meta" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MG PAY">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<title>MG PAY</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; overscroll-behavior: none; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #ffffff; display: flex; align-items: center; justify-content: center; }
+
+  /* Fullscreen Native-Feel Mobile Shell */
+  .device { background: #fff; width: 100%; height: 100dvh; max-width: 100%; border: none; border-radius: 0; box-shadow: none; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+
+  /* Clean centered mobile card if opened on desktop/tablet */
+  @media (min-width: 521px) {
+    body { background: #eef2f5; padding: 16px; }
+    .device { width: 412px; height: min(860px, calc(100dvh - 32px)); border-radius: 30px; box-shadow: 0 22px 50px rgba(15,23,42,0.16); border: 1px solid #dbe2ea; }
+  }
+
+  /* PWA Install Helper Banner (hidden when already installed in standalone mode) */
+  .pwa-install-bar { display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; background: #eff6ff; border-bottom: 1px solid #dbeafe; font-size: 12px; font-weight: 700; color: #1e3a8a; flex-shrink: 0; z-index: 35; }
+  .pwa-install-bar.show { display: flex; }
+  .pwa-install-btn { background: #1a56db; color: #fff; border: none; border-radius: 99px; padding: 5px 12px; font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .pwa-install-close { background: transparent; border: none; color: #64748b; font-size: 15px; font-weight: 800; cursor: pointer; padding: 2px 4px; }
+
+  /* ================= APP LAUNCH SPLASH SCREEN (INK-WASH 水墨出場/退場) ================= */
+  .splash-screen {
+    position: absolute;
+    inset: 0;
+    background: #ffffff;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    overflow: hidden;
+    opacity: 1;
+    transition: opacity 0.65s ease;
+  }
+  .splash-screen.screen-exit {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .splash-screen.hidden {
+    display: none;
+  }
+
+  /* 水墨背景暈染擴散波紋 (Ink-Wash Radial Diffusion on Rice Paper) */
+  .splash-ink-aura {
+    position: absolute;
+    width: 280px;
+    height: 280px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(26, 86, 219, 0.14) 0%, rgba(56, 189, 248, 0.06) 45%, rgba(255, 255, 255, 0) 72%);
+    filter: blur(18px);
+    pointer-events: none;
+    animation: inkAuraIn 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  .splash-screen.ink-exit .splash-ink-aura {
+    animation: inkAuraOut 1.15s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  .splash-ink-ring {
+    position: absolute;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    border: 2px solid rgba(26, 86, 219, 0.22);
+    filter: blur(4px);
+    pointer-events: none;
+    animation: inkRingSpread 2.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  .splash-screen.ink-exit .splash-ink-ring {
+    animation: inkAuraOut 1.0s ease forwards;
+  }
+
+  /* LOGO 群組水墨出場與退場 */
+  .splash-logo-group {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    will-change: transform, opacity, filter;
+    animation: inkLogoEnter 1.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .splash-screen.ink-exit .splash-logo-group {
+    animation: inkLogoExit 1.15s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  .splash-logo-badge {
+    width: 88px;
+    height: 88px;
+    border-radius: 26px;
+    background: #1a56db;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 14px 32px rgba(26, 86, 219, 0.22);
+    margin-bottom: 18px;
+  }
+  .splash-logo-mg {
+    font-size: 32px;
+    font-weight: 900;
+    font-style: italic;
+    color: #ffffff;
+    line-height: 1;
+    letter-spacing: -0.5px;
+  }
+  .splash-logo-pay-pill {
+    margin-top: 5px;
+    background: #ffffff;
+    color: #1a56db;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    padding: 2px 12px;
+    border-radius: 99px;
+    line-height: 1.2;
+  }
+  .splash-brand-wordmark {
+    font-size: 33px;
+    font-weight: 900;
+    font-style: italic;
+    color: #1a56db;
+    letter-spacing: 0.8px;
+    line-height: 1.15;
+    margin: 0;
+  }
+
+  /* 歡迎訊息「歡迎使用 MG PAY」水墨出場與退場（延遲 0.55s 接續暈染浮現） */
+  .splash-welcome-text {
+    position: relative;
+    z-index: 2;
+    margin-top: 16px;
+    font-size: 19px;
+    font-weight: 800;
+    color: #1a56db;
+    letter-spacing: 2px;
+    line-height: 1.4;
+    will-change: transform, opacity, filter, letter-spacing;
+    animation: inkTextEnter 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.55s both;
+  }
+  .splash-screen.ink-exit .splash-welcome-text {
+    animation: inkTextExit 1.0s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  @keyframes inkAuraIn {
+    0% { opacity: 0; transform: scale(0.35); filter: blur(28px); }
+    60% { opacity: 1; transform: scale(1.05); filter: blur(18px); }
+    100% { opacity: 0.85; transform: scale(1); filter: blur(16px); }
+  }
+  @keyframes inkAuraOut {
+    0% { opacity: 0.85; transform: scale(1); filter: blur(16px); }
+    100% { opacity: 0; transform: scale(1.65); filter: blur(34px); }
+  }
+  @keyframes inkRingSpread {
+    0% { opacity: 0; transform: scale(0.5); filter: blur(8px); }
+    35% { opacity: 0.65; }
+    100% { opacity: 0; transform: scale(2.15); filter: blur(14px); }
+  }
+  @keyframes inkLogoEnter {
+    0% {
+      opacity: 0;
+      transform: scale(0.84) translateY(6px);
+      filter: blur(18px) contrast(1.25);
+    }
+    45% {
+      opacity: 0.82;
+      filter: blur(5px) contrast(1.08);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      filter: blur(0px) contrast(1);
+    }
+  }
+  @keyframes inkLogoExit {
+    0% {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      filter: blur(0px) contrast(1);
+    }
+    55% {
+      opacity: 0.45;
+      filter: blur(9px) contrast(1.12);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.14) translateY(-6px);
+      filter: blur(22px) contrast(1.25);
+    }
+  }
+  @keyframes inkTextEnter {
+    0% {
+      opacity: 0;
+      transform: scale(0.92) translateY(10px);
+      letter-spacing: 7px;
+      filter: blur(14px) contrast(1.2);
+    }
+    50% {
+      opacity: 0.85;
+      filter: blur(3px) contrast(1.05);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      letter-spacing: 2px;
+      filter: blur(0px) contrast(1);
+    }
+  }
+  @keyframes inkTextExit {
+    0% {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      letter-spacing: 2px;
+      filter: blur(0px) contrast(1);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.08) translateY(-6px);
+      letter-spacing: 7px;
+      filter: blur(18px) contrast(1.2);
+    }
+  }
+
+  /* Screens */
+  .screen { display: none; flex-direction: column; height: 100%; width: 100%; position: absolute; top: 0; left: 0; background: #fff; z-index: 1; }
+  .screen.bg-gray { background: #f8fafc; }
+  .screen.active { display: flex; animation: fadeIn 0.28s ease-out; z-index: 5; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+
+  /* Layout Elements */
+  .status-bar { height: max(env(safe-area-inset-top, 0px), 10px); background: #fff; flex-shrink: 0; z-index: 20; position: relative; }
+  .header { padding: 8px 20px 10px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; background: #fff; z-index: 20; position: relative; border-bottom: 1px solid #f3f4f6; }
+  .back-btn { font-size: 20px; color: #111; cursor: pointer; font-weight: 800; padding: 4px 8px 4px 0; }
+  .header-title { font-size: 17px; font-weight: 800; color: #111; }
+
+  .content { padding: 0 22px 110px; overflow-y: auto; flex: 1; position: relative; background: #fff; z-index: 10; }
+  .content.bg-gray { background: #f8fafc; }
+  .content::-webkit-scrollbar { display: none; }
+
+  .sticky-bottom { position: absolute; bottom: 0; left: 0; right: 0; padding: 16px 22px calc(20px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.96) 18%, rgba(255,255,255,1) 100%); z-index: 40; }
+  .bottom-nav { position: absolute; bottom: 0; left: 0; right: 0; background: #fff; display: flex; justify-content: space-around; padding: 10px 0 calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #e5e7eb; z-index: 40; }
+  .nav-item { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #9ca3af; cursor: pointer; }
+  .nav-item.active { color: #1a56db; }
+  .nav-item span:first-child { font-size: 20px; }
+  .nav-item span:last-child { font-size: 10px; font-weight: 700; }
+
+  /* Typography */
+  .title { font-size: 24px; font-weight: 900; margin-bottom: 6px; color: #111; line-height: 1.3; text-align: left; }
+  .subtitle { font-size: 14px; color: #6b7280; margin-bottom: 20px; line-height: 1.5; text-align: left; }
+
+  /* Buttons */
+  .btn-primary { background: #1a56db; color: #fff; border: none; padding: 15px 16px; width: 100%; border-radius: 14px; font-size: 16px; font-weight: 800; cursor: pointer; margin-bottom: 10px; box-shadow: 0 6px 14px rgba(26,86,219,0.28); display: flex; justify-content: center; align-items: center; gap: 8px; transition: transform 0.15s; position: relative; z-index: 45; }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-outline { background: #fff; color: #111; border: 2px solid #e5e7eb; padding: 14px 16px; width: 100%; border-radius: 14px; font-size: 15px; font-weight: 800; cursor: pointer; margin-bottom: 10px; transition: background 0.15s; text-align: center; position: relative; z-index: 45; }
+  .btn-outline:active { background: #f3f4f6; }
+
+  /* ================= SCREEN 1: 8-GIF SWIPEABLE WALKTHROUGH ================= */
+  .wt-wrapper { flex: 1; display: flex; flex-direction: column; position: relative; overflow: hidden; background: #fff; }
+  .wt-track { flex: 1; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; cursor: grab; user-select: none; -webkit-user-select: none; }
+  .wt-track:active { cursor: grabbing; }
+  .wt-track::-webkit-scrollbar { display: none; }
+
+  .wt-slide { flex: 0 0 100%; width: 100%; scroll-snap-align: center; scroll-snap-stop: always; padding: 10px 22px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; position: relative; background: #fff; }
+
+  /* Seamless white borderless GIF showcase so white-BG illustrations blend naturally */
+  .gif-stage { width: 100%; height: min(290px, 37dvh); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; overflow: hidden; margin-bottom: 18px; background: #fff; }
+  .gif-stage img.wt-gif { width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; }
+  .gif-fallback { display: none; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; background: #fff7ed; border: 1.5px dashed #fdba74; border-radius: 22px; padding: 16px; color: #9a3412; font-size: 12px; font-weight: 700; gap: 8px; }
+  .gif-fallback .fb-emoji { font-size: 56px; }
+
+  .wt-step-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 900; color: #1a56db; background: #eff6ff; padding: 5px 14px; border-radius: 99px; margin-bottom: 12px; letter-spacing: 0.4px; }
+  .wt-step-tag.orange { color: #c2410c; background: #fff7ed; }
+  .wt-step-tag.green { color: #047857; background: #ecfdf5; }
+
+  .wt-title { font-size: 22px; font-weight: 900; color: #111; margin: 0 0 8px; line-height: 1.3; }
+  .wt-desc { font-size: 13.5px; color: #4b5563; line-height: 1.65; margin: 0 0 24px; max-width: 285px; font-weight: 500; }
+
+  /* Bottom Swipe-Left Hand Guide & Next Step Line */
+  .wt-bottom-guide { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px 22px 8px; background: #fff; flex-shrink: 0; position: relative; z-index: 9990; }
+  .wt-bottom-guide.hidden { display: none; }
+
+  .wt-hand-track { position: relative; width: 132px; height: 38px; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 9998; }
+  .wt-hand-trail { width: 96px; height: 4px; border-radius: 99px; background: linear-gradient(90deg, rgba(26,86,219,0.55) 0%, rgba(26,86,219,0.12) 100%); position: relative; }
+  .wt-hand-trail::before { content: '«'; position: absolute; left: -14px; top: -11px; font-size: 16px; font-weight: 900; color: #1a56db; opacity: 0.85; animation: chevronFade 1.5s ease-in-out infinite; }
+  .wt-swipe-hand { position: absolute; right: 10px; top: 1px; font-size: 30px; line-height: 1; pointer-events: none; z-index: 9998; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.24)); animation: swipeLeftHand 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+
+  @keyframes swipeLeftHand {
+    0% { transform: translateX(10px) rotate(-14deg) scale(1); opacity: 0; }
+    18% { transform: translateX(6px) rotate(-14deg) scale(1); opacity: 1; }
+    75% { transform: translateX(-66px) rotate(-22deg) scale(0.96); opacity: 1; }
+    100% { transform: translateX(-78px) rotate(-22deg) scale(0.92); opacity: 0; }
+  }
+  @keyframes chevronFade {
+    0%, 100% { opacity: 0.35; transform: translateX(2px); }
+    50% { opacity: 1; transform: translateX(-4px); }
+  }
+
+  .wt-next-step-line { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 800; color: #1a56db; padding: 6px 18px; border-radius: 99px; background: #eff6ff; border: 1.5px solid #dbeafe; cursor: pointer; transition: transform 0.15s, background 0.15s; }
+  .wt-next-step-line:hover { background: #dbeafe; }
+  .wt-next-step-line:active { transform: scale(0.97); }
+  .wt-next-step-line .sub-hint { font-size: 12px; font-weight: 700; color: #64748b; }
+
+  /* Final Entry Slide (3 Options) */
+  .wt-entry-card-btn { width: 100%; border-radius: 16px; padding: 16px 18px; text-align: left; cursor: pointer; margin-bottom: 12px; transition: transform 0.15s, box-shadow 0.15s; position: relative; }
+  .wt-entry-card-btn:active { transform: scale(0.98); }
+  .wt-entry-primary { background: linear-gradient(135deg, #1a56db, #2563eb); color: #fff; border: none; box-shadow: 0 8px 18px rgba(26,86,219,0.28); }
+  .wt-entry-secondary { background: #fff; color: #111; border: 2px solid #dbeafe; box-shadow: 0 4px 10px rgba(15,23,42,0.04); }
+  .wt-entry-ghost { background: #f8fafc; color: #475569; border: 1.5px dashed #cbd5e1; text-align: center; padding: 14px 16px; margin-bottom: 0; }
+  .wt-entry-title { font-size: 15.5px; font-weight: 900; line-height: 1.35; }
+  .wt-entry-sub { font-size: 12px; margin-top: 4px; opacity: 0.88; font-weight: 600; }
+
+  /* Bottom Walkthrough Controls (Arrows + 9 Compact Dots) */
+  .wt-footer { padding: 10px 20px calc(20px + env(safe-area-inset-bottom, 0px)); background: #fff; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; border-top: 1px solid #f8fafc; z-index: 25; }
+  .wt-nav-arrow { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid #e5e7eb; background: #fff; color: #374151; font-size: 16px; font-weight: 900; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.15s; flex-shrink: 0; }
+  .wt-nav-arrow:hover { background: #f3f4f6; border-color: #cbd5e1; }
+  .wt-nav-arrow.disabled { opacity: 0.25; pointer-events: none; }
+  .wt-dots { display: flex; align-items: center; gap: 5px; }
+  .wt-dot { width: 7px; height: 7px; border-radius: 99px; background: #d1d5db; cursor: pointer; transition: all 0.26s; }
+  .wt-dot.active { width: 20px; background: #ea580c; }
+  .wt-dot.entry-dot.active { background: #1a56db; }
+
+  /* Home Ad Carousel */
+  .mini-carousel-container { display: flex; overflow-x: auto; scroll-behavior: smooth; scroll-snap-type: x mandatory; gap: 12px; margin-bottom: 12px; }
+  .mini-carousel-container::-webkit-scrollbar { display: none; }
+  .slide-ad { flex: 0 0 100%; scroll-snap-align: center; border-radius: 16px; padding: 20px; display: flex; justify-content: space-between; align-items: center; min-width: 100%; }
+  .carousel-dots { display: flex; justify-content: center; gap: 6px; margin-bottom: 20px; }
+  .c-dot { width: 7px; height: 7px; border-radius: 99px; background: #d1d5db; transition: all 0.3s; }
+  .c-dot.active { width: 22px; background: #1a56db; }
+  .c-dot.dark.active { background: #111; }
+
+  /* ================= SINGLE-PAGE LOADING SERVICE INTRO ================= */
+  .loading-stage { position: relative; border-radius: 24px; padding: 16px 16px 18px; color: #fff; overflow: hidden; min-height: 368px; display: flex; flex-direction: column; justify-content: space-between; transition: background 0.5s ease; box-shadow: 0 14px 28px rgba(15, 23, 42, 0.22); cursor: pointer; }
+  .loading-stage.theme-life { background: linear-gradient(145deg, #0ea5e9 0%, #1d4ed8 55%, #312e81 100%); }
+  .loading-stage.theme-fin { background: linear-gradient(145deg, #0f172a 0%, #1e3a8a 58%, #b45309 100%); }
+
+  .stage-bg-glow { position: absolute; width: 200px; height: 200px; border-radius: 50%; filter: blur(42px); opacity: 0.35; pointer-events: none; transition: all 0.6s ease; }
+  .theme-life .stage-bg-glow { background: #38bdf8; top: -50px; right: -40px; }
+  .theme-fin .stage-bg-glow { background: #f59e0b; bottom: -40px; left: -30px; }
+
+  .loading-bars { display: flex; gap: 8px; z-index: 2; margin-bottom: 12px; }
+  .loading-bar-track { flex: 1; height: 5px; background: rgba(255,255,255,0.25); border-radius: 99px; overflow: hidden; }
+  .loading-bar-fill { height: 100%; width: 0%; background: #fff; border-radius: 99px; }
+  .loading-bar-fill.done { width: 100%; }
+  .loading-bar-fill.running { animation: loadFill 4s linear forwards; }
+  @keyframes loadFill { from { width: 0%; } to { width: 100%; } }
+
+  .stage-slide { display: none; flex-direction: column; align-items: center; text-align: center; z-index: 2; flex: 1; justify-content: center; animation: stagePop 0.38s ease-out; }
+  .stage-slide.active { display: flex; }
+  @keyframes stagePop { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+  .stage-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 99px; font-size: 13px; font-weight: 900; margin-bottom: 14px; backdrop-filter: blur(8px); }
+  .stage-badge.life { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35); color: #fff; }
+  .stage-badge.fin { background: rgba(251,191,36,0.22); border: 1px solid rgba(251,191,36,0.6); color: #fef08a; }
+
+  .stage-icon-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; margin: 6px 0 18px; }
+  .stage-icon-tile { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); border-radius: 16px; padding: 12px 6px; backdrop-filter: blur(6px); display: flex; flex-direction: column; align-items: center; gap: 4px; animation: floatSlow 3s ease-in-out infinite; }
+  .stage-icon-tile:nth-child(even) { animation-delay: 0.6s; }
+  .stage-icon-tile .emoji { font-size: 28px; line-height: 1.1; }
+  .stage-icon-tile .txt { font-size: 12px; font-weight: 800; color: #fff; }
+
+  .stage-fin-stack { display: flex; flex-direction: column; gap: 10px; width: 100%; margin: 4px 0 16px; }
+  .stage-fin-tile { background: rgba(255,255,255,0.13); border: 1px solid rgba(251,191,36,0.35); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 14px; text-align: left; backdrop-filter: blur(6px); animation: floatSlow 3.2s ease-in-out infinite; }
+  .stage-fin-tile:nth-child(2) { animation-delay: 0.5s; }
+  .stage-fin-tile:nth-child(3) { animation-delay: 1s; }
+  .stage-fin-tile .emoji { font-size: 30px; flex-shrink: 0; }
+  .stage-fin-tile .t1 { font-size: 15px; font-weight: 900; color: #fff; }
+  .stage-fin-tile .t2 { font-size: 12px; color: rgba(255,255,255,0.82); margin-top: 2px; }
+
+  .stage-headline { font-size: 21px; font-weight: 900; color: #fff; margin: 0 0 4px; letter-spacing: 0.3px; }
+  .stage-subline { font-size: 12px; color: rgba(255,255,255,0.82); margin: 0; }
+  .stage-footer-status { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.72); margin-top: 10px; z-index: 2; letter-spacing: 0.5px; }
+
+  .dual-service-bar { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+  .dual-pill { flex: 1; background: #f8fafc; border: 2px solid #e5e7eb; border-radius: 14px; padding: 10px 10px; text-align: center; cursor: pointer; transition: all 0.25s; }
+  .dual-pill.active-life { border-color: #1a56db; background: #eff6ff; box-shadow: 0 4px 12px rgba(26,86,219,0.16); }
+  .dual-pill.active-fin { border-color: #d97706; background: #fffbeb; box-shadow: 0 4px 12px rgba(217,119,6,0.18); }
+  .dual-pill .p-title { font-size: 13px; font-weight: 900; color: #111; }
+  .dual-pill .p-bp { font-size: 12px; font-weight: 900; color: #ef4444; margin-top: 2px; }
+  .dual-arrow { font-size: 16px; font-weight: 900; color: #9ca3af; flex-shrink: 0; }
+
+  @keyframes floatSlow { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-5px); } }
+
+  /* Forms */
+  .form-group { margin-bottom: 14px; text-align: left; }
+  .form-label { font-size: 13px; font-weight: 700; color: #374151; margin-bottom: 6px; display: block; }
+  .form-label span { color: #ef4444; }
+  .form-input { width: 100%; padding: 13px 14px; border: 2px solid #e5e7eb; border-radius: 10px; font-size: 15px; font-weight: 600; color: #111; background: #fff; outline: none; transition: 0.2s; }
+  .form-input:focus { border-color: #1a56db; }
+  .phone-input { display: flex; gap: 8px; }
+  .phone-input select { width: 34%; padding: 13px 10px; border: 2px solid #e5e7eb; border-radius: 10px; font-size: 15px; font-weight: 700; background: #fff; outline: none; }
+  .phone-input input { width: 66%; padding: 13px 14px; border: 2px solid #e5e7eb; border-radius: 10px; font-size: 15px; font-weight: 600; background: #fff; outline: none; }
+  .warning-banner { background: #fee2e2; color: #b91c1c; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+
+  /* Progress & Badges */
+  .global-progress { display: flex; gap: 4px; height: 6px; margin-bottom: 20px; }
+  .global-step { flex: 1; background: #e5e7eb; border-radius: 3px; }
+  .global-step.active { background: #1a56db; }
+  .global-step.done { background: #10b981; }
+  .toast { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 12px 16px; border-radius: 12px; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+
+  /* KYC specific */
+  .qual-card { background: #fefce8; border: 1px solid #fef08a; border-radius: 16px; padding: 16px; margin-bottom: 22px; text-align: left; }
+  .qual-header { font-size: 14px; font-weight: 800; color: #854d0e; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .qual-item { font-size: 14px; font-weight: 600; color: #374151; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .doc-option { border: 2px solid #e5e7eb; border-radius: 16px; padding: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 14px; cursor: pointer; transition: 0.2s; text-align: left; }
+  .doc-option.selected { border-color: #1a56db; background: #eff6ff; }
+  .doc-title { font-size: 15px; font-weight: 800; color: #111; }
+  .doc-desc { font-size: 12px; color: #6b7280; margin-top: 2px; }
+  .checklist { list-style: none; padding: 0; margin: 0 0 24px 0; text-align: left; }
+  .checklist li { padding: 16px 0; border-bottom: 1px solid #f3f4f6; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; color: #111; }
+
+  /* Home Dashboard */
+  .dark-upgrade-banner { background: #1f2937; color: #fff; border-radius: 16px; padding: 15px 18px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; text-align: left; cursor: pointer; }
+  .dark-upgrade-banner .main-text { font-size: 15px; font-weight: 800; margin-bottom: 3px; }
+  .dark-upgrade-banner .sub-text { font-size: 12px; color: #d1d5db; }
+  .home-reward-panel { display: flex; gap: 10px; margin-bottom: 16px; }
+  .reward-card { flex: 1.45; background: #fff; border: 2px solid #111; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: center; text-align: left; cursor: pointer; }
+  .action-col { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+  .action-btn { background: #fff; border: 2px solid #111; border-radius: 14px; flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 8px 6px; font-size: 12px; font-weight: 800; color: #111; cursor: pointer; }
+  .btn-remit-home { background: #1a56db; color: #fff; border-radius: 16px; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 8px 16px rgba(26,86,219,0.28); margin-bottom: 22px; cursor: pointer; text-align: left; }
+  .section-header-sm { font-size: 15px; font-weight: 800; color: #111; margin: 0 0 12px; text-align: left; }
+  .home-grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 22px; }
+  .home-grid-3x1 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 24px; }
+  .grid-card { border: 1.5px solid #e5e7eb; border-radius: 16px; padding: 15px 8px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; cursor: pointer; background: #fff; }
+  .grid-card .label { font-size: 13px; font-weight: 700; color: #1f2937; }
+
+  /* Cards & Timeline */
+  .card { background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.04); border: 1px solid #f3f4f6; text-align: left; }
+  .card .label { font-size: 12px; font-weight: 700; color: #6b7280; margin-bottom: 6px; }
+  .timeline { position: relative; margin: 22px 0; padding-left: 20px; border-left: 2px solid #e5e7eb; text-align: left; }
+  .timeline-item { position: relative; margin-bottom: 22px; }
+  .timeline-item:last-child { margin-bottom: 0; }
+  .timeline-icon { position: absolute; left: -29px; top: 0; width: 16px; height: 16px; border-radius: 50%; background: #e5e7eb; border: 4px solid #fff; display: flex; justify-content: center; align-items: center; font-size: 10px; color: #fff; }
+  .timeline-item.active .timeline-icon { background: #1a56db; }
+  .timeline-item.done .timeline-icon { background: #10b981; }
+  .timeline-title { font-size: 15px; font-weight: 800; color: #111; }
+  .timeline-time { font-size: 12px; color: #6b7280; margin-top: 2px; }
+
+  /* Modals */
+  .modal-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.55); z-index: 120; display: none; align-items: flex-end; }
+  .modal-overlay.active { display: flex; animation: fadeIn 0.2s ease-out; }
+  .modal-content { background: #fff; width: 100%; border-radius: 24px 24px 0 0; padding: 22px 22px 34px; }
+  .country-list { margin-top: 12px; max-height: 240px; overflow-y: auto; text-align: left; }
+  .country-item { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #f3f4f6; font-size: 16px; font-weight: 700; color: #111; cursor: pointer; }
+
+  /* ================= GLOBAL SMART DRAGGABLE CHATBOT ================= */
+  .floating-support { position: absolute; bottom: 104px; right: 18px; width: 54px; height: 54px; background: #25D366; border-radius: 50%; display: flex; justify-content: center; align-items: center; box-shadow: 0 8px 20px rgba(37,211,102,0.42); z-index: 9999; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; animation: pulse 2.2s infinite; }
+  .floating-support:active { cursor: grabbing; transform: scale(0.95); }
+
+  .chat-widget { display: none; position: absolute; bottom: 96px; left: 16px; right: 16px; height: 520px; max-height: 70%; background: #fff; border-radius: 20px; box-shadow: 0 18px 40px rgba(15,23,42,0.28); overflow: hidden; z-index: 10000; flex-direction: column; border: 1px solid #e2e8f0; animation: fadeIn 0.2s ease-out; }
+  .chat-header { background: linear-gradient(135deg, #16a34a, #25D366); color: #fff; padding: 12px 15px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+  .chat-messages { padding: 12px; flex: 1; overflow-y: auto; background: #f8fafc; font-size: 12.5px; display: flex; flex-direction: column; gap: 10px; }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+  .msg-bot { background: #fff; color: #1f2937; padding: 10px 12px; border-radius: 14px 14px 14px 4px; border: 1px solid #e5e7eb; align-self: flex-start; max-width: 90%; line-height: 1.5; text-align: left; box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
+  .msg-user { background: #1a56db; color: #fff; padding: 9px 12px; border-radius: 14px 14px 4px 14px; align-self: flex-end; max-width: 84%; line-height: 1.45; text-align: left; }
+  .bot-action-btn { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; background: #eff6ff; color: #1a56db; border: 1px solid #bfdbfe; border-radius: 8px; padding: 5px 10px; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+  .bot-action-btn:hover { background: #dbeafe; }
+
+  .faq-panel { background: #fff; border-top: 1px solid #e5e7eb; padding: 8px 10px 6px; flex-shrink: 0; }
+  .faq-tabs { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid #f1f5f9; }
+  .faq-tabs::-webkit-scrollbar { display: none; }
+  .faq-tab { padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 800; background: #f1f5f9; color: #475569; cursor: pointer; white-space: nowrap; transition: all 0.15s; border: 1px solid transparent; }
+  .faq-tab.active { background: #1a56db; color: #fff; }
+
+  .faq-chips { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+  .faq-chips::-webkit-scrollbar { display: none; }
+  .faq-chip { background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; padding: 6px 10px; border-radius: 14px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; transition: all 0.15s; flex-shrink: 0; }
+  .faq-chip:hover { background: #e0f2fe; border-color: #7dd3fc; }
+
+  .chat-input-bar { padding: 8px 10px 10px; border-top: 1px solid #f1f5f9; display: flex; gap: 6px; background: #fff; flex-shrink: 0; }
+  .chat-input-bar input { flex: 1; padding: 8px 12px; border: 1.5px solid #d1d5db; border-radius: 20px; outline: none; font-size: 12.5px; }
+  .chat-input-bar input:focus { border-color: #25D366; }
+  .chat-input-bar button { background: #25D366; color: #fff; border: none; padding: 8px 14px; border-radius: 20px; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+
+  /* Hand Pointer (Always on top of buttons) */
+  .hand-pointer { display: none; position: absolute; top: -22px; right: 10px; font-size: 38px; animation: point 0.9s infinite alternate; z-index: 9998; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.28)); }
+
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(37,211,102,0.55); } 70% { box-shadow: 0 0 0 14px rgba(37,211,102,0); } 100% { box-shadow: 0 0 0 0 rgba(37,211,102,0); } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .shake { animation: shake 0.3s ease-in-out; }
+  @keyframes spin { 100% { transform: rotate(360deg); } }
+  @keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 70% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1); } }
+  @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  @keyframes point { 0% { transform: translate(0, 0) rotate(-18deg) scale(1); } 100% { transform: translate(-6px, 10px) rotate(-18deg) scale(1.12); } }
+</style>
+</head>
+<body>
+  <div class="device" id="device-container">
+
+    <!-- ================= SCREEN 0: INK-WASH LAUNCH SPLASH SCREEN ================= -->
+    <div id="s-splash" class="splash-screen">
+      <div class="splash-ink-aura" aria-hidden="true"></div>
+      <div class="splash-ink-ring" aria-hidden="true"></div>
+      <div class="splash-logo-group">
+        <div class="splash-logo-badge" aria-hidden="true">
+          <span class="splash-logo-mg">MG</span>
+          <span class="splash-logo-pay-pill">PAY</span>
+        </div>
+        <div class="splash-brand-wordmark">MG PAY</div>
+      </div>
+      <div class="splash-welcome-text">歡迎使用 MG PAY</div>
+    </div>
+
+    <!-- ================= SCREEN 1: 8-GIF SWIPEABLE APP WALKTHROUGH ================= -->
+    <div id="s-onboard" class="screen active">
+      <div class="status-bar"></div>
+      <div class="header" style="border: none; padding-bottom: 4px;">
+        <div style="font-weight: 900; font-style: italic; font-size: 19px; color: #1a56db;">MG PAY</div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span id="wt-step-counter" style="font-size: 12px; font-weight: 800; color: #64748b;">1 / 9</span>
+          <div style="width: 32px; height: 32px; border-radius: 50%; background: #eff6ff; display: flex; justify-content: center; align-items: center; font-size: 15px; color: #1a56db; cursor: pointer;" title="切換語系">🌐</div>
+        </div>
+      </div>
+
+      <div id="pwa-install-bar" class="pwa-install-bar">
+        <span id="pwa-install-text">📲 加入手機主畫面，體驗全螢幕 APP</span>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <button id="pwa-install-btn" class="pwa-install-btn" onclick="triggerPwaInstall()">安裝</button>
+          <button class="pwa-install-close" onclick="dismissPwaBar()" aria-label="關閉">✕</button>
+        </div>
+      </div>
+
+      <div class="wt-wrapper">
+        <div class="wt-track" id="wt-track">
+
+          <!-- Slide 1: 食衣住行一次搞定 -->
+          <div class="wt-slide">
+            <div class="wt-step-tag orange">✨ MG PAY 全方位生活圈</div>
+            <div class="gif-stage">
+              <img class="wt-gif" src="./assets/lifestyle.gif" alt="食衣住行一次搞定" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="gif-fallback"><span class="fb-emoji">🏠</span>請確認 <strong>assets</strong> 資料夾與 index.html 位於同一目錄</div>
+            </div>
+            <p class="wt-desc">在台灣的食衣住行育樂與金融需求，現在只要一個 MG PAY 就能全部搞定！</p>
+          </div>
+
+          <!-- Slide 2: 匯款給家鄉親友 -->
+          <div class="wt-slide">
+            <div class="wt-step-tag">💸 金融服務｜跨境匯兌</div>
+            <div class="gif-stage">
+              <img class="wt-gif" src="./assets/remit.gif" alt="匯款給家鄉親友" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="gif-fallback"><span class="fb-emoji">💸</span>請確認 <strong>assets</strong> 資料夾與 index.html 位於同一目錄</div>
+            </div>
+            <p class="wt-desc">經金管會合法許可，支援印尼、越南、菲律賓、泰國，安全又迅速將心意送回家鄉。</p>
+          </div>
+
+          <!-- Slide 3: 錢包儲值功能 -->
+          <div class="wt-slide">
+            <div class="wt-step-tag">💳 金融服務｜MG PAY 錢包</div>
+            <div class="gif-stage">
+              <img class="wt-gif" src="./assets/wallet.gif" alt="錢包儲值功能" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="gif-fallback"><span class="fb-emoji">💳</span>請確認 <strong>assets</strong> 資料夾與 index.html 位於同一目錄</div>
+            </div>
+            <p class="wt-desc">支援超商現金、銀行帳戶與中獎發票多元儲值，隨時查看全盈餘額、輕鬆支付。</p>
+          </div>
+
+          <!-- Slide 4: 小額預借工資 -->
+          <div class="wt-slide">
+            <div class="wt-step-tag">💰 金融服務｜彈性資金</div>
+            <div class="gif-stage">
+              <img class="wt-gif" src="./assets/salary.gif" alt="小額預借工資" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="gif-fallback"><span class="fb-emoji">💰</span>請確認 <strong>assets</strong> 資料夾與 index.html 位於同一目錄</div>
+            </div>
+            <p class="wt-desc">遇到臨時急用免慌張，安心透明的小額預借工資服務，讓在台資金調度更有彈性。</p>
+          </div>
+
+          <!-- Slide 5: 線上/線下購物 -->
+          <div class="wt-slide">
+            <div class="wt-step-tag orange">🛍️ 生活服務｜點數商城</div>
+            <div class="gif-stage">
+              <img class="wt-gif" src="./assets/shopping.gif" alt="線上/線下購物" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="gif-fallback"><span class="fb-emoji">🛍️</span>請確認 <strong>assets</strong> 資料夾與 index.html 位於同一目錄</div>
+            </div>
+            <p class="wt-desc">線上選購家鄉好物或線下合作商店消費皆方便，還能用 BP 點數兌換優惠好禮！</p>
+          </div>
+
+          <!-- Slide 6: APP叫計程車 -->
+          <div class="wt-slide">
+            <div class="wt-step-tag orange">🚕 生活服務｜交通出行</div>
+            <div class="gif-stage">
+              <img class="wt-gif" src="./assets/taxi.gif" alt="APP叫計程車" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="gif-fallback"><span class="fb-emoji">🚕</span>請確認 <strong>assets</strong> 資料夾與 index.html 位於同一目錄</div>
+            </div>
+            <p class="wt-desc">出門放假不用煩惱溝通，直接用 APP 一鍵呼叫計程車，安全舒適直達目的地。</p>
+          </div>
+
+          <!-- Slide 7: 買演唱會門票 -->
+          <div class="wt-slide">
+            <div class="wt-step-tag orange">🎟️ 生活服務｜娛樂票券</div>
+            <div class="gif-stage">
+              <img class="wt-gif" src="./assets/ticket.gif" alt="買演唱會門票" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="gif-fallback"><span class="fb-emoji">🎟️</span>請確認 <strong>assets</strong> 資料夾與 index.html 位於同一目錄</div>
+            </div>
+            <p class="wt-desc">休假追星超輕鬆！熱門演唱會門票、展覽與各式交通娛樂票券都能一指搶購。</p>
+          </div>
+
+          <!-- Slide 8: 找到心儀的工作 -->
+          <div class="wt-slide">
+            <div class="wt-step-tag green">💼 生活服務｜求職媒合</div>
+            <div class="gif-stage">
+              <img class="wt-gif" src="./assets/job.gif" alt="找到心儀的工作" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="gif-fallback"><span class="fb-emoji">💼</span>請確認 <strong>assets</strong> 資料夾與 index.html 位於同一目錄</div>
+            </div>
+            <p class="wt-desc">匯集多元合法優質職缺資訊，公開透明好篩選，協助你快速找到心儀的工作機會。</p>
+          </div>
+
+          <!-- Slide 9 (Final Slide): 三大進入入口 -->
+          <div class="wt-slide" style="justify-content: center;">
+            <div style="width: 80px; height: 80px; border-radius: 26px; background: linear-gradient(135deg, #1a56db, #38bdf8); display: flex; align-items: center; justify-content: center; font-size: 40px; margin-bottom: 16px; box-shadow: 0 12px 24px rgba(26,86,219,0.26); animation: floatSlow 2.6s ease-in-out infinite;">🚀</div>
+            <div class="wt-step-tag">WELCOME TO MG PAY</div>
+            <h2 class="wt-title" style="font-size: 23px; margin-bottom: 6px;">歡迎來到全新 MG PAY！</h2>
+            <p class="wt-desc" style="margin-bottom: 22px;">請選擇您的身分或直接逛逛，立即開啟便利生活</p>
+
+            <!-- 入口 1：新朋友 -->
+            <div style="position: relative; width: 100%;">
+              <div id="hand-pointer" class="hand-pointer">👇</div>
+              <button class="wt-entry-card-btn wt-entry-primary" onclick="goTo('s-service-intro')">
+                <div class="wt-entry-title">🙋 我是新朋友，之前沒有使用過 MG PAY</div>
+                <div class="wt-entry-sub">查看服務導覽・完成註冊現領 200 BP 獎勵</div>
+              </button>
+            </div>
+
+            <!-- 入口 2：老朋友 -->
+            <button class="wt-entry-card-btn wt-entry-secondary" onclick="goTo('s-login-old')">
+              <div class="wt-entry-title">🤝 我是老朋友，之前已經有 MG PAY 帳號</div>
+              <div class="wt-entry-sub" style="color: #6b7280;">登入舊版帳號密碼・系統自動無痛轉移資料</div>
+            </button>
+
+            <!-- 入口 3：先逛逛 -->
+            <button class="wt-entry-card-btn wt-entry-ghost" onclick="goTo('s-home')">
+              <div class="wt-entry-title" style="font-size: 14.5px; color: #475569;">👀 不註冊與登入，我先逛逛首頁</div>
+            </button>
+          </div>
+
+        </div>
+
+        <!-- 底部往左滑動小手指引 ＋ 下一步→ 提示區（前 8 頁顯示，最後一頁自動隱藏） -->
+        <div id="wt-bottom-guide" class="wt-bottom-guide">
+          <div class="wt-hand-track" aria-hidden="true">
+            <div class="wt-hand-trail"></div>
+            <div class="wt-swipe-hand">👆</div>
+          </div>
+          <div class="wt-next-step-line" onclick="stepWtSlide(1)">
+            <span class="sub-hint">往左滑動</span>
+            <span>下一步→</span>
+          </div>
+        </div>
+
+        <!-- 底部滑動指示器與左右切換鈕 -->
+        <div class="wt-footer">
+          <button id="wt-prev-btn" class="wt-nav-arrow disabled" onclick="stepWtSlide(-1)" aria-label="上一頁">‹</button>
+          <div class="wt-dots" id="wt-dots">
+            <div class="wt-dot active" onclick="goWtSlide(0)"></div>
+            <div class="wt-dot" onclick="goWtSlide(1)"></div>
+            <div class="wt-dot" onclick="goWtSlide(2)"></div>
+            <div class="wt-dot" onclick="goWtSlide(3)"></div>
+            <div class="wt-dot" onclick="goWtSlide(4)"></div>
+            <div class="wt-dot" onclick="goWtSlide(5)"></div>
+            <div class="wt-dot" onclick="goWtSlide(6)"></div>
+            <div class="wt-dot" onclick="goWtSlide(7)"></div>
+            <div class="wt-dot entry-dot" onclick="goWtSlide(8)"></div>
+          </div>
+          <button id="wt-next-btn" class="wt-nav-arrow" onclick="stepWtSlide(1)" aria-label="下一頁">›</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 1.2: SINGLE-PAGE LOADING STYLE SERVICE CAROUSEL ================= -->
+    <div id="s-service-intro" class="screen">
+      <div class="status-bar"></div>
+      <div class="header" style="border: none; padding-bottom: 4px;">
+        <div class="back-btn" onclick="goToOnboardEntry()">←</div>
+        <div style="font-weight: 900; font-style: italic; font-size: 16px; color: #1a56db;">MG PAY</div>
+        <div style="font-size: 13px; font-weight: 700; color: #6b7280; cursor: pointer;" onclick="goTo('s-home')">略過</div>
+      </div>
+
+      <div class="content" style="padding-top: 4px; padding-bottom: 150px;">
+        <div style="text-align: center; margin-bottom: 14px;">
+          <div style="font-size: 22px; font-weight: 900; color: #111; margin-bottom: 4px;">MG PAY，讓生活更方便！</div>
+          <div style="font-size: 13px; color: #6b7280; font-weight: 600;">生活服務・金融服務，一個 APP 全都有</div>
+        </div>
+
+        <div id="loading-stage" class="loading-stage theme-life" onclick="nextIntroSlide()">
+          <div class="stage-bg-glow"></div>
+
+          <div class="loading-bars">
+            <div class="loading-bar-track"><div id="lbar-0" class="loading-bar-fill"></div></div>
+            <div class="loading-bar-track"><div id="lbar-1" class="loading-bar-fill"></div></div>
+          </div>
+
+          <!-- Slide 0: 生活服務 -->
+          <div id="intro-slide-0" class="stage-slide active">
+            <div class="stage-badge life">✨ 服務 01｜註冊即送 200 BP</div>
+            <div class="stage-icon-grid">
+              <div class="stage-icon-tile"><span class="emoji">🎟️</span><span class="txt">買演唱會票</span></div>
+              <div class="stage-icon-tile"><span class="emoji">🛍️</span><span class="txt">線上線下購物</span></div>
+              <div class="stage-icon-tile"><span class="emoji">🚕</span><span class="txt">APP叫計程車</span></div>
+              <div class="stage-icon-tile"><span class="emoji">📱</span><span class="txt">eSIM 流量</span></div>
+              <div class="stage-icon-tile"><span class="emoji">💼</span><span class="txt">找好工作</span></div>
+              <div class="stage-icon-tile"><span class="emoji">🏠</span><span class="txt">食衣住行</span></div>
+            </div>
+            <div class="stage-headline">生活大小事，一次搞定！</div>
+            <div class="stage-subline">1 分鐘快速註冊，馬上領取 200 BP</div>
+          </div>
+
+          <!-- Slide 1: 金融服務 -->
+          <div id="intro-slide-1" class="stage-slide">
+            <div class="stage-badge fin">🔥 服務 02｜開通再送 100 BP</div>
+            <div class="stage-fin-stack">
+              <div class="stage-fin-tile">
+                <span class="emoji">💸</span>
+                <div>
+                  <div class="t1">匯款給家鄉親友</div>
+                  <div class="t2">合法安全・印越菲泰快速到帳</div>
+                </div>
+              </div>
+              <div class="stage-fin-tile">
+                <span class="emoji">💳</span>
+                <div>
+                  <div class="t1">錢包儲值功能</div>
+                  <div class="t2">超商／銀行／中獎發票隨時儲值消費</div>
+                </div>
+              </div>
+              <div class="stage-fin-tile">
+                <span class="emoji">💰</span>
+                <div>
+                  <div class="t1">小額預借工資</div>
+                  <div class="t2">在台生活資金調度更彈性安心</div>
+                </div>
+              </div>
+            </div>
+            <div class="stage-headline">在台用錢匯款，更便利！</div>
+            <div class="stage-subline">完成註冊後開通金融服務，再賺 100 BP</div>
+          </div>
+
+          <div class="stage-footer-status">
+            <span id="intro-loading-label">LOADING 01 / 02・生活服務</span>
+            <span>點擊畫面切換 ➔</span>
+          </div>
+        </div>
+
+        <div class="dual-service-bar">
+          <div id="pill-life" class="dual-pill active-life" onclick="setIntroSlide(0)">
+            <div class="p-title">🎉 生活服務</div>
+            <div class="p-bp">註冊送 200 BP</div>
+          </div>
+          <div class="dual-arrow">➔</div>
+          <div id="pill-fin" class="dual-pill" onclick="setIntroSlide(1)">
+            <div class="p-title">💳 金融服務</div>
+            <div class="p-bp" style="color: #d97706;">開通再送 100 BP</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sticky-bottom" style="padding-top: 12px;">
+        <button class="btn-primary" style="margin-bottom: 8px;" onclick="goTo('s-register')">立即註冊，領取 200 BP！</button>
+        <button class="btn-outline" style="margin-bottom: 0; padding: 12px;" onclick="goTo('s-home')">隨意逛逛</button>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 1.5: OLD USER LOGIN & TRANSFER ================= -->
+    <div id="s-login-old" class="screen">
+      <div class="status-bar"></div>
+      <div class="header"><div class="back-btn" onclick="goToOnboardEntry()">←</div><div class="header-title">舊會員登入</div><div style="width: 20px;"></div></div>
+      <div class="content" style="padding-top: 36px; text-align: center;">
+        <div style="font-size: 52px; margin-bottom: 14px;">🔐</div>
+        <div class="title" style="text-align: center; margin-bottom: 8px;">登入舊版 MG PAY</div>
+        <div class="subtitle" style="text-align: center; margin-bottom: 28px;">請輸入您原有的帳號與密碼，系統將自動為您轉移資料。</div>
+
+        <div class="form-group">
+          <label class="form-label">舊版帳號 / 手機號碼</label>
+          <input type="text" class="form-input" value="0912345678" style="background: #f8fafc;">
+        </div>
+        <div class="form-group">
+          <label class="form-label">密碼</label>
+          <input type="password" class="form-input" value="password123" style="background: #f8fafc;">
+        </div>
+      </div>
+
+      <div id="transfer-overlay" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.96); z-index: 150; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 28px; backdrop-filter: blur(6px);">
+        <div id="transfer-anim-1" style="display: flex; flex-direction: column; align-items: center;">
+          <div style="font-size: 64px; margin-bottom: 18px; animation: spin 1.6s linear infinite;">🔄</div>
+          <div style="font-size: 20px; font-weight: 900; color: #1a56db; margin-bottom: 8px;">舊帳號資料正在轉移中</div>
+          <div style="font-size: 14px; color: #6b7280; font-weight: 600;">正在升級為全新 MG PAY 帳戶資料，請稍候...</div>
+        </div>
+        <div id="transfer-anim-2" style="display: none; flex-direction: column; align-items: center;">
+          <div style="font-size: 72px; margin-bottom: 18px; animation: popIn 0.5s ease-out;">✨</div>
+          <div style="font-size: 20px; font-weight: 900; color: #10b981; margin-bottom: 8px;">恭喜！帳戶資料已完成更新</div>
+          <div style="font-size: 14px; color: #6b7280; font-weight: 600;">已自動為您登入，即將進入全新首頁</div>
+        </div>
+      </div>
+
+      <div class="sticky-bottom"><button class="btn-primary" onclick="startTransfer()">登入並升級資料</button></div>
+    </div>
+
+    <!-- ================= SCREEN 2: REGISTRATION FORM ================= -->
+    <div id="s-register" class="screen">
+      <div class="status-bar"></div>
+      <div class="header"><div class="back-btn" onclick="goTo('s-service-intro')">←</div><div class="header-title">註冊</div><div style="width: 20px;"></div></div>
+      <div class="content" style="padding-top: 10px; padding-bottom: 115px;">
+        <div style="text-align: center; font-size: 18px; font-style: italic; font-weight: 900; color: #1a56db; margin-bottom: 4px;">MG PAY</div>
+        <div style="text-align: center; font-size: 12px; color: #6b7280; margin-bottom: 12px;">歡迎加入 MG PAY 生活服務圈</div>
+
+        <div style="display: flex; justify-content: center; gap: 10px; margin-bottom: 14px; opacity: 0.45;">
+          <div style="font-size: 18px; background: #e5e7eb; padding: 7px 9px; border-radius: 50%;">🎟️</div>
+          <div style="font-size: 18px; background: #e5e7eb; padding: 7px 9px; border-radius: 50%;">🛍️</div>
+          <div style="font-size: 18px; background: #e5e7eb; padding: 7px 9px; border-radius: 50%;">🚕</div>
+          <div style="font-size: 18px; background: #e5e7eb; padding: 7px 9px; border-radius: 50%;">💼</div>
+        </div>
+
+        <div style="text-align: center; font-size: 16px; font-weight: 800; color: #111; margin-bottom: 16px;">⚡ 只花一分鐘，現賺 200 點！</div>
+        <div class="warning-banner">⚠️ 請填寫真實資料，以免無法開通金融服務。</div>
+
+        <div class="form-group">
+          <label class="form-label"><span>*</span>國籍</label>
+          <div class="form-input" style="display: flex; justify-content: space-between; align-items: center; background: #f8fafc; cursor: pointer;" onclick="toggleModal('countryModal')">
+            <div style="display: flex; align-items: center; gap: 8px;"><span id="selected-flag" style="font-size: 20px;">🇮🇩</span> <span id="selected-country">Indonesia</span></div>
+            <span style="color: #9ca3af;">▼</span>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label"><span>*</span>名字</label><input type="text" class="form-input" value="Maria"></div>
+        <div class="form-group"><label class="form-label"><span>*</span>中間名</label><input type="text" class="form-input" value="Angela"></div>
+        <div class="form-group"><label class="form-label"><span>*</span>姓氏</label><input type="text" class="form-input" value="Santos"></div>
+        <div class="form-group"><label class="form-label"><span>*</span>出生日期</label><input type="text" class="form-input" value="📅 2000-10-08"></div>
+        <div class="form-group">
+          <label class="form-label"><span>*</span>台灣手機號碼 (必填)</label>
+          <div class="phone-input">
+            <select><option>+886</option></select>
+            <input type="tel" value="912345678">
+          </div>
+          <div style="font-size: 12px; color: #ef4444; margin-top: 6px; font-weight: 700;">※ 請填寫您在台灣使用的有效手機門號</div>
+        </div>
+
+        <div style="font-size: 11px; color: #6b7280; text-align: left; margin: 14px 0 10px; line-height: 1.5;">
+          點擊「手機驗證」即表示您已閱讀並同意我們的 <a href="#" style="color: #1a56db; font-weight: 700; text-decoration: none;">服務條款及隱私權政策</a>
+        </div>
+      </div>
+      <div class="sticky-bottom">
+        <button class="btn-primary" style="margin-bottom: 0;" onclick="goTo('s-otp')">手機驗證</button>
+      </div>
+
+      <!-- Country Modal -->
+      <div id="countryModal" class="modal-overlay" onclick="if(event.target === this) toggleModal('countryModal')">
+        <div class="modal-content">
+          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 14px;">
+            <div style="font-size: 20px; font-weight: 700; color: #6b7280; cursor: pointer;" onclick="toggleModal('countryModal')">✕</div>
+            <div style="font-size: 17px; font-weight: 800;">請選擇國籍</div>
+            <div style="width: 20px;"></div>
+          </div>
+          <div class="form-input" style="margin-top: 14px; background: #f3f4f6; border: none; display: flex; gap: 8px; color: #6b7280;">🔍 搜尋</div>
+          <div class="country-list">
+            <div class="country-item" onclick="selectCountry('🇮🇩', 'Indonesia')"><span style="font-size: 24px;">🇮🇩</span> Indonesia</div>
+            <div class="country-item" onclick="selectCountry('🇻🇳', 'Việt Nam')"><span style="font-size: 24px;">🇻🇳</span> Việt Nam</div>
+            <div class="country-item" onclick="selectCountry('🇵🇭', 'Philippines')"><span style="font-size: 24px;">🇵🇭</span> Philippines</div>
+            <div class="country-item" onclick="selectCountry('🇹🇭', 'ไทย (Thailand)')"><span style="font-size: 24px;">🇹🇭</span> ไทย (Thailand)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 3: OTP ================= -->
+    <div id="s-otp" class="screen">
+      <div id="sms-notification" style="position: absolute; top: -120px; left: 14px; right: 14px; background: rgba(255,255,255,0.97); backdrop-filter: blur(10px); border-radius: 16px; padding: 14px 16px; box-shadow: 0 12px 28px rgba(0,0,0,0.16); border: 1px solid #e5e7eb; display: flex; align-items: flex-start; gap: 12px; z-index: 80; transition: top 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
+        <div style="font-size: 24px;">💬</div>
+        <div style="text-align: left; flex: 1;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <span style="font-size: 13px; font-weight: 800; color: #111;">訊息 (Messages)</span>
+            <span style="font-size: 11px; color: #6b7280;">現在</span>
+          </div>
+          <div style="font-size: 13px; color: #374151; line-height: 1.4;">
+            【MG PAY】您的驗證碼為 <strong id="dynamic-otp-code" style="color: #1a56db; font-size: 16px; letter-spacing: 1px;">471926</strong>，請勿洩漏給他人。
+          </div>
+        </div>
+      </div>
+
+      <div class="status-bar"></div>
+      <div class="header"><div class="back-btn" onclick="goTo('s-register')">←</div><div class="header-title">手機驗證</div><div style="width: 20px;"></div></div>
+
+      <div class="content" style="padding-top: 12px;">
+        <div class="global-progress"><div class="global-step active"></div><div class="global-step"></div><div class="global-step"></div></div>
+        <div class="title">輸入簡訊驗證碼</div>
+        <div class="subtitle">已發送 6 位數驗證碼至 +886 0912-345-678</div>
+
+        <div style="display: flex; gap: 8px; justify-content: center; margin: 28px 0 12px;">
+          <input type="text" inputmode="numeric" class="form-input otp-input" maxlength="1" style="width: 46px; height: 56px; text-align: center; font-size: 24px; font-weight: 800; padding: 0;">
+          <input type="text" inputmode="numeric" class="form-input otp-input" maxlength="1" style="width: 46px; height: 56px; text-align: center; font-size: 24px; font-weight: 800; padding: 0;">
+          <input type="text" inputmode="numeric" class="form-input otp-input" maxlength="1" style="width: 46px; height: 56px; text-align: center; font-size: 24px; font-weight: 800; padding: 0;">
+          <input type="text" inputmode="numeric" class="form-input otp-input" maxlength="1" style="width: 46px; height: 56px; text-align: center; font-size: 24px; font-weight: 800; padding: 0;">
+          <input type="text" inputmode="numeric" class="form-input otp-input" maxlength="1" style="width: 46px; height: 56px; text-align: center; font-size: 24px; font-weight: 800; padding: 0;">
+          <input type="text" inputmode="numeric" class="form-input otp-input" maxlength="1" style="width: 46px; height: 56px; text-align: center; font-size: 24px; font-weight: 800; padding: 0;">
+        </div>
+
+        <div id="otp-error-msg" style="color: #ef4444; font-size: 13px; font-weight: 700; min-height: 20px; margin-bottom: 12px; text-align: center; opacity: 0; transition: 0.25s;">
+          您輸入的驗證碼不正確，請重新輸入
+        </div>
+
+        <div id="otp-resend-container" style="text-align: center; font-size: 14px; font-weight: 600; color: #6b7280;">
+          沒有收到？ <span id="resend-timer" style="color: #ef4444;">20s</span> 後重新傳送驗證碼
+        </div>
+      </div>
+      <div class="sticky-bottom"><button class="btn-primary" style="margin-bottom: 0;" onclick="verifyOtp()">驗證並繼續</button></div>
+    </div>
+
+    <!-- ================= SCREEN 4: REGISTRATION SUCCESS ================= -->
+    <div id="s-reg-success" class="screen">
+      <div class="status-bar"></div>
+      <div class="content" style="padding-top: 36px; text-align: center;">
+        <div class="toast"><span style="font-size: 20px;">🔔</span> 系統通知：註冊完畢已獲得 200 BP！</div>
+        <div style="font-size: 72px; margin-bottom: 14px; animation: popIn 0.5s ease-out;">🎉</div>
+        <div class="title" style="text-align: center; margin-bottom: 8px;">註冊成功！</div>
+        <div class="subtitle" style="margin-bottom: 24px; text-align: center;">歡迎加入 MG PAY！<br>200 點註冊禮已送到你的獎勵中心</div>
+
+        <div style="background: linear-gradient(135deg, #fefce8, #fef08a); border: 2px dashed #eab308; border-radius: 22px; padding: 22px 18px; display: flex; align-items: center; gap: 16px; box-shadow: 0 12px 24px rgba(234, 179, 8, 0.22); position: relative; overflow: hidden; cursor: pointer;" onclick="goTo('s-kyc')">
+          <div style="position: absolute; right: -16px; top: -16px; font-size: 92px; opacity: 0.12; pointer-events: none;">🎁</div>
+          <div style="font-size: 56px; animation: bounce 1.5s infinite; flex-shrink: 0;">💰</div>
+          <div style="text-align: left; flex: 1; z-index: 2;">
+            <span style="display: inline-block; background: #eab308; color: #fff; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 800; margin-bottom: 6px;">加碼解鎖任務 🔒</span>
+            <div style="font-size: 20px; font-weight: 900; color: #92400e; line-height: 1.25;">開通金融服務<br>再送 <span style="font-size: 28px; color: #ea580c;">100 BP</span></div>
+            <div style="font-size: 12px; font-weight: 700; color: #854d0e; margin-top: 4px;">💸 匯款回家・💳 錢包儲值・💰 預借工資</div>
+          </div>
+        </div>
+      </div>
+      <div class="sticky-bottom">
+        <button class="btn-primary" style="background: #ef4444; box-shadow: 0 6px 14px rgba(239,68,68,0.32);" onclick="goTo('s-kyc')">🚀 繼續開通金融服務</button>
+        <div style="text-align: center; color: #1a56db; font-size: 14px; font-weight: 800; cursor: pointer; padding: 4px;" onclick="goTo('s-home')">查看我的點數 / 先逛首頁</div>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 5: KYC FORM ================= -->
+    <div id="s-kyc" class="screen">
+      <div class="status-bar"></div>
+      <div class="header"><div class="back-btn" onclick="goTo('s-reg-success')">←</div><div class="header-title">金融服務註冊</div><div style="width: 20px;"></div></div>
+
+      <div class="content" style="padding-top: 14px;">
+        <div style="text-align: center; margin-bottom: 20px;">
+          <div style="font-size: 21px; font-weight: 900; color: #111; margin-bottom: 4px;">開通匯款與錢包服務</div>
+          <div style="font-size: 13px; color: #6b7280; font-weight: 600;">一次申請，雙重享受，現賺 100 點！</div>
+        </div>
+
+        <div class="qual-card">
+          <div class="qual-header"><span>⚠️</span> 申請前請確認您具備：</div>
+          <div class="qual-item"><span style="font-size: 18px;">📱</span> <span>台灣手機門號 (+886)</span></div>
+          <div class="qual-item"><span style="font-size: 18px;">🪪</span> <span>合法有效居留證 (ARC) 或 身分證</span></div>
+          <div style="text-align: right; font-size: 11px; color: #a16207; margin-top: 6px; font-weight: 700;">⏱ 約需 10-20 分鐘填寫</div>
+        </div>
+
+        <div style="font-size: 15px; font-weight: 800; color: #374151; margin-bottom: 12px; text-align: left;">請選擇您的驗證證件：</div>
+
+        <div class="doc-option selected" id="doc-arc" onclick="selectDoc('doc-arc')">
+          <div style="font-size: 32px;">🪪</div>
+          <div style="text-align: left;">
+            <div class="doc-title">使用居留證 (ARC)</div>
+            <div class="doc-desc">適用於外籍移工、外籍人士</div>
+          </div>
+          <div class="check-mark" style="margin-left: auto; color: #1a56db; font-size: 20px; font-weight: 900;">✓</div>
+        </div>
+        <div class="doc-option" id="doc-id" onclick="selectDoc('doc-id')">
+          <div style="font-size: 32px;">🇹🇼</div>
+          <div style="text-align: left;">
+            <div class="doc-title">使用台灣身分證</div>
+            <div class="doc-desc">適用於台灣本國籍人士</div>
+          </div>
+          <div class="check-mark" style="margin-left: auto; color: transparent; font-size: 20px; font-weight: 900;">✓</div>
+        </div>
+      </div>
+      <div class="sticky-bottom">
+        <button class="btn-primary" onclick="goTo('s-kyc-pending')">前往拍攝證件</button>
+        <div style="text-align: center; color: #6b7280; font-size: 14px; font-weight: 700; cursor: pointer; padding: 4px;" onclick="goTo('s-home')">我再想想，先回首頁</div>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 6: KYC PENDING ================= -->
+    <div id="s-kyc-pending" class="screen">
+      <div class="status-bar"></div>
+      <div class="header"><div class="back-btn" onclick="goTo('s-kyc')">←</div><div class="header-title">開通進度</div><div style="width: 20px;"></div></div>
+      <div class="content" style="padding-top: 24px;">
+        <div class="title" style="text-align: center; margin-bottom: 10px;">📄 資料審核中</div>
+        <div style="font-size: 14px; color: #6b7280; margin-bottom: 28px; text-align: center;">您已成功提交申請，請耐心等待審核。</div>
+
+        <div style="font-size: 17px; font-weight: 800; color: #111; margin-bottom: 10px; text-align: left;">匯款開通任務</div>
+        <ul class="checklist">
+          <li><div style="display: flex; gap: 12px; align-items: center;"><span style="font-size: 20px;">📱</span> 綁定台灣門號</div><span style="background: #dcfce7; color: #15803d; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 800;">已完成</span></li>
+          <li><div style="display: flex; gap: 12px; align-items: center;"><span style="font-size: 20px;">🪪</span> 準備居留證 (ARC)</div><span style="background: #dcfce7; color: #15803d; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 800;">已提交</span></li>
+          <li><div style="display: flex; gap: 12px; align-items: center;"><span style="font-size: 20px;">⏳</span> 會員資格審核</div><span style="background: #e0f2fe; color: #0369a1; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 800;">審核中</span></li>
+        </ul>
+      </div>
+      <div class="sticky-bottom">
+        <button class="btn-primary" style="margin-bottom: 0;" onclick="goTo('s-home')">完成，前往首頁</button>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 7: HOME ================= -->
+    <div id="s-home" class="screen bg-gray">
+      <div class="status-bar"></div>
+      <div class="header" style="padding-bottom: 12px;">
+        <div style="font-weight: 900; font-size: 20px; color: #111; font-style: italic; cursor: pointer;" onclick="replayOnboard()">MG PAY</div>
+        <div style="display: flex; gap: 16px; font-size: 22px; color: #111; align-items: center;">
+          <div style="position: relative; cursor: pointer;" onclick="goTo('s-notif')">🔔<div style="position: absolute; top: 2px; right: 0; width: 8px; height: 8px; background: #ef4444; border-radius: 50%;"></div></div>
+        </div>
+      </div>
+
+      <div class="content bg-gray" style="padding-top: 14px; padding-bottom: 92px;">
+        <div class="dark-upgrade-banner" onclick="goTo('s-kyc')">
+          <div>
+            <div class="main-text">🪪 加碼再賺開通禮！</div>
+            <div class="sub-text">申請金融服務，日常用錢更便利！</div>
+          </div>
+          <div style="color: #60a5fa; font-size: 20px; font-weight: 900;">›</div>
+        </div>
+
+        <div class="mini-carousel-container" id="home-carousel" data-dots="home-dots" style="margin-bottom: 10px; border-radius: 16px;">
+          <div class="slide-ad" style="background: linear-gradient(135deg, #ffffff, #f1f5f9); border: 1.5px solid #e2e8f0; color: #111;">
+            <div style="text-align: left;">
+              <div style="font-weight: 900; font-size: 19px; margin-bottom: 4px; color: #111;">12月印尼特惠</div>
+              <div style="font-size: 13px; color: #4b5563; font-weight: 600;">首筆匯款免手續費！</div>
+            </div>
+            <div style="font-size: 38px; font-weight: 900; color: #111;">🇮🇩</div>
+          </div>
+          <div class="slide-ad" style="background: linear-gradient(135deg, #1e3a8a, #3b82f6); color: #fff;">
+            <div style="text-align: left;">
+              <div style="font-weight: 900; font-size: 19px; margin-bottom: 4px;">會員專屬優惠</div>
+              <div style="font-size: 13px; opacity: 0.92; font-weight: 600;">推薦好友再拿 500 點</div>
+            </div>
+            <div style="font-size: 38px;">🤝</div>
+          </div>
+        </div>
+        <div class="carousel-dots" id="home-dots" style="margin-bottom: 16px;">
+          <div class="c-dot dark active"></div>
+          <div class="c-dot dark"></div>
+        </div>
+
+        <div class="home-reward-panel">
+          <div class="reward-card" onclick="goTo('s-mall')">
+            <div style="font-size: 13px; font-weight: 700; color: #4b5563; margin-bottom: 6px;">獎勵中心</div>
+            <div style="display: flex; align-items: center; font-size: 28px; font-weight: 900; color: #111; margin-bottom: 8px;">
+              <span style="background: #ef4444; color: #fff; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; justify-content: center; align-items: center; font-size: 12px; font-weight: 900; margin-right: 8px;">BP</span> 300
+            </div>
+            <div style="font-size: 11px; color: #6b7280; font-weight: 700;">點擊進入點數商城 ➔</div>
+          </div>
+          <div class="action-col">
+            <div class="action-btn" onclick="openChatWithFaq('wallet_topup')"><span style="font-size: 19px; margin-bottom: 2px;">💳</span> 錢包儲值</div>
+            <div class="action-btn"><span style="font-size: 19px; margin-bottom: 2px;">👤</span> 會員中心</div>
+          </div>
+        </div>
+
+        <div class="btn-remit-home" onclick="goTo('s-remit')">
+          <div>
+            <div style="font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 10px; margin-bottom: 4px;"><span>💸</span> 匯款給家鄉親友</div>
+            <div style="font-size: 13px; opacity: 0.92;">⏱ 1 NTD = 492.5 IDR</div>
+          </div>
+          <div style="font-size: 22px; font-weight: 900;">›</div>
+        </div>
+
+        <div class="section-header-sm">天天都用得到的服務</div>
+        <div class="home-grid-2x2">
+          <div class="grid-card" onclick="goTo('s-vouchers')"><span style="font-size: 28px;">🎟️</span><span class="label">買演唱會門票</span></div>
+          <div class="grid-card" onclick="goTo('s-mall')"><span style="font-size: 28px;">🛍️</span><span class="label">線上/線下購物</span></div>
+          <div class="grid-card" onclick="openChatWithFaq('life_services')"><span style="font-size: 28px;">🚕</span><span class="label">APP叫計程車</span></div>
+          <div class="grid-card" onclick="openChatWithFaq('salary_advance')"><span style="font-size: 28px;">💰</span><span class="label">小額預借工資</span></div>
+        </div>
+
+        <div class="section-header-sm">探索更多生活服務</div>
+        <div class="home-grid-3x1">
+          <div class="grid-card"><span style="font-size: 26px;">📱</span><span class="label">eSIM</span></div>
+          <div class="grid-card" onclick="goTo('s-vouchers')"><span style="font-size: 26px;">🏠</span><span class="label">食衣住行</span></div>
+          <div class="grid-card" onclick="openChatWithFaq('life_services')"><span style="font-size: 26px;">💼</span><span class="label">找心儀工作</span></div>
+        </div>
+      </div>
+
+      <div class="bottom-nav">
+        <div class="nav-item active" onclick="goTo('s-home')"><span>🏠</span><span>首頁</span></div>
+        <div class="nav-item" onclick="goTo('s-mall')"><span>🎁</span><span>商城</span></div>
+        <div class="nav-item" onclick="goTo('s-vouchers')"><span>🎟️</span><span>票券</span></div>
+        <div class="nav-item" onclick="replayOnboard()"><span>🔄</span><span>重看導覽</span></div>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 8: NOTIFICATION CENTER ================= -->
+    <div id="s-notif" class="screen">
+      <div class="status-bar"></div>
+      <div class="header" style="border-bottom: 4px solid #1a56db;"><div class="back-btn" onclick="goTo('s-home')">←</div><div class="header-title">Notification</div><div style="width: 20px;"></div></div>
+      <div style="background: #fff; border-bottom: 1px solid #e5e7eb;">
+        <div style="display: flex;">
+          <div style="flex: 1; padding: 12px 0; font-size: 14px; font-weight: 700; color: #6b7280; text-align: center;">Accounts</div>
+          <div style="flex: 1; padding: 12px 0; font-size: 14px; font-weight: 700; color: #6b7280; text-align: center;">Activity</div>
+          <div style="flex: 1; padding: 12px 0; font-size: 14px; font-weight: 800; color: #1a56db; border-bottom: 3px solid #1a56db; text-align: center;">Notice</div>
+        </div>
+      </div>
+      <div class="content bg-gray" style="padding-top: 16px;">
+        <span style="font-size: 11px; color: #9ca3af; margin-bottom: 8px; text-align: left; display: block;">2026/12/14 AM 10:21</span>
+        <div style="background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 16px; text-align: left; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="goTo('s-notif-detail')">
+          <div>
+            <div style="font-size: 15px; font-weight: 800; color: #111; margin-bottom: 4px;">恭喜！MG PAY 生活服務開通成功！</div>
+            <div style="font-size: 13px; color: #6b7280; line-height: 1.4;">恭喜您完成 MG PAY 生活服務開通！<br>現在您可以使用更多生活服務...</div>
+          </div>
+          <div style="width: 26px; height: 26px; border-radius: 50%; background: #eff6ff; color: #1a56db; display: flex; justify-content: center; align-items: center; font-weight: 900; flex-shrink: 0;">›</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 9: NOTIFICATION DETAIL ================= -->
+    <div id="s-notif-detail" class="screen">
+      <div class="status-bar"></div>
+      <div class="header" style="border-bottom: 4px solid #1a56db;"><div class="back-btn" onclick="goTo('s-notif')">←</div><div class="header-title">Notification</div><div style="width: 20px;"></div></div>
+      <div class="content" style="padding-top: 24px; text-align: left;">
+        <div style="font-size: 22px; font-weight: 900; color: #111; margin-bottom: 16px; line-height: 1.3;">恭喜！MG PAY<br>生活服務開通成功！</div>
+        <div style="font-size: 14px; color: #4b5563; line-height: 1.6; margin-bottom: 16px;">恭喜您完成 MG PAY 生活服務開通！<br>現在您可以使用更多生活服務，包含：</div>
+        <div style="font-size: 14px; color: #111; line-height: 1.9; margin-bottom: 24px;">
+          1. 線上／線下購物與演唱會門票。<br>
+          2. APP 叫計程車與食衣住行優惠。<br>
+          3. 申辦 eSIM、找到心儀的工作。<br>
+          4. 跨國匯款、錢包儲值與小額預借工資。
+        </div>
+        <div style="font-size: 13px; color: #6b7280; line-height: 1.5;">生活服務、金融服務，一個 APP 就能輕鬆使用！<br>立即開啟 MG PAY，探索更多便利服務吧！</div>
+      </div>
+      <div class="sticky-bottom"><button class="btn-primary" style="margin-bottom: 0;" onclick="goTo('s-home')">立即體驗</button></div>
+    </div>
+
+    <!-- ================= SCREEN 10: BP MALL ================= -->
+    <div id="s-mall" class="screen">
+      <div class="status-bar"></div>
+      <div class="header"><div class="back-btn" onclick="goTo('s-home')">←</div><div class="header-title">點數商城</div><div style="width: 20px;"></div></div>
+      <div class="content" style="padding-top: 18px;">
+        <div class="card" style="text-align: center; background: #fffbeb; border-color: #fef08a;">
+          <div style="font-size: 40px; margin-bottom: 6px;">🏅</div>
+          <div class="label" style="color: #b45309; text-align: center;">我的 BP 點數</div>
+          <div style="color: #92400e; font-size: 36px; font-weight: 900;">300</div>
+          <div style="font-size: 12px; color: #b45309; margin-top: 6px;">(可直接折抵匯款手續費)</div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px;">
+          <div class="card" style="text-align: center; padding: 14px; margin-bottom: 0;">
+            <div style="font-size: 32px; margin-bottom: 8px;">📱</div>
+            <div style="font-size: 13px; font-weight: 800; color: #111;">印尼 eSIM 5GB</div>
+            <div style="font-size: 14px; font-weight: 900; color: #ea580c; margin: 4px 0 10px;">150 BP</div>
+            <button style="width: 100%; padding: 8px; background: #111; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;" onclick="alert('已兌換印尼 eSIM 5GB！')">兌換</button>
+          </div>
+          <div class="card" style="text-align: center; padding: 14px; margin-bottom: 0;">
+            <div style="font-size: 32px; margin-bottom: 8px;">🏪</div>
+            <div style="font-size: 13px; font-weight: 800; color: #111;">全家 50元抵用</div>
+            <div style="font-size: 14px; font-weight: 900; color: #ea580c; margin: 4px 0 10px;">50 BP</div>
+            <button style="width: 100%; padding: 8px; background: #111; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;" onclick="alert('已兌換全家 50 元抵用券！')">兌換</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 11: MY VOUCHERS ================= -->
+    <div id="s-vouchers" class="screen">
+      <div class="status-bar"></div>
+      <div class="header"><div class="back-btn" onclick="goTo('s-home')">←</div><div class="header-title">我的票券 (Vouchers)</div><div style="width: 20px;"></div></div>
+      <div class="content bg-gray" style="padding-top: 18px;">
+        <div style="display: flex; gap: 10px; margin-bottom: 18px;">
+          <input type="text" id="voucher-input" placeholder="輸入活動兌換碼" style="flex: 1; padding: 12px; border: 2px solid #e5e7eb; border-radius: 12px; outline: none; font-size: 14px;">
+          <button style="background: #1a56db; color: #fff; border: none; border-radius: 12px; padding: 0 16px; font-weight: 800; cursor: pointer;" onclick="alert('已領取專屬票券！')">領取</button>
+        </div>
+        <div class="card" style="display: flex; align-items: center; gap: 14px; border-left: 6px solid #ea580c; padding: 14px 16px;">
+          <div style="font-size: 36px;">🧴</div>
+          <div style="flex: 1;">
+            <div style="font-size: 14px; font-weight: 800; color: #111;">鹿港活動：沐浴乳兌換券</div>
+            <div style="font-size: 12px; color: #6b7280; margin-top: 4px;">請至攤位出示條碼由人員核銷</div>
+          </div>
+        </div>
+        <div class="card" style="display: flex; align-items: center; gap: 14px; border-left: 6px solid #10b981; padding: 14px 16px;">
+          <div style="font-size: 36px;">🏪</div>
+          <div style="flex: 1;">
+            <div style="font-size: 14px; font-weight: 800; color: #111;">全家 $50 購物金</div>
+            <div style="font-size: 12px; color: #6b7280; margin-top: 4px;">結帳時出示條碼折抵</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 12: REMITTANCE CALCULATION ================= -->
+    <div id="s-remit" class="screen">
+      <div class="status-bar"></div>
+      <div class="header"><div class="back-btn" onclick="goTo('s-home')">←</div><div class="header-title">匯款印尼 (IDR)</div><div style="width: 20px;"></div></div>
+      <div class="content" style="padding-top: 18px;">
+        <div class="card" style="border: 2px solid #1a56db;">
+          <div class="label">您支付 (TWD) ※單筆上限 3 萬元</div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 24px; font-weight: 800;">$</span>
+            <input type="text" value="10,000" style="text-align: right; font-size: 30px; font-weight: 900; border: none; outline: none; width: 100%; color: #111;">
+          </div>
+        </div>
+        <div style="text-align: center; margin: 6px 0 12px; color: #10b981; font-weight: 800; font-size: 13px;">↓ 當前匯率: 1 TWD = 492.5 IDR</div>
+        <div class="card" style="background: #f8fafc;">
+          <div class="label">家人收到 (IDR)</div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 20px; font-weight: 700; color: #6b7280;">Rp</span>
+            <div style="font-size: 30px; font-weight: 900; color: #374151;">4,925,000</div>
+          </div>
+        </div>
+        <div class="card" style="background: #eff6ff; display: flex; justify-content: space-between; align-items: center; border-color: #bfdbfe;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 24px;">🎟️</span>
+            <div>
+              <div style="font-size: 14px; font-weight: 800; color: #1e3a8a;">LUKANG27</div>
+              <div style="font-size: 12px; color: #3b82f6;">(鹿港線下專屬碼)</div>
+            </div>
+          </div>
+          <div style="font-size: 13px; color: #1a56db; font-weight: 800; background: #fff; padding: 4px 10px; border-radius: 8px;">已套用 ✓</div>
+        </div>
+      </div>
+      <div class="sticky-bottom">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 14px; font-weight: 700;">
+          <span>手續費 (依法開立發票):</span>
+          <span><span style="text-decoration: line-through; color: #9ca3af;">$150</span> <span style="color: #10b981;">活動折抵 $0</span></span>
+        </div>
+        <button class="btn-primary" style="margin-bottom: 0;" onclick="goTo('s-remit-success')">下一步：選擇收款人</button>
+      </div>
+    </div>
+
+    <!-- ================= SCREEN 13: TIMELINE & MGM ================= -->
+    <div id="s-remit-success" class="screen">
+      <div class="status-bar" style="background: #10b981;"></div>
+      <div class="header" style="background: #10b981; color: #fff; border: none;"><div class="back-btn" style="color: #fff;" onclick="goTo('s-home')">✕</div><div class="header-title" style="color: #fff;">匯款進度追蹤</div><div style="width: 20px;"></div></div>
+
+      <div class="content" style="background: #10b981; padding: 0;">
+        <div style="display: flex; justify-content: space-between; padding: 10px 24px; color: #fff; font-size: 13px; font-weight: 700;">
+          <span>單號：MG-8837192</span>
+          <span>狀態：極速處理中</span>
+        </div>
+        <div style="background: #fff; border-radius: 28px 28px 0 0; padding: 26px 22px 60px; min-height: 660px; margin-top: 6px;">
+          <div style="text-align: center; margin-bottom: 26px;">
+            <div style="font-size: 32px; font-weight: 900; color: #111;">Rp 4,925,000</div>
+            <div style="font-size: 13px; color: #6b7280; font-weight: 700; margin-top: 4px;">Bank Mandiri - BUDI SANTOSO</div>
+          </div>
+
+          <div class="timeline">
+            <div class="timeline-item done">
+              <div class="timeline-icon">✓</div>
+              <div class="timeline-title">已收到您的款項</div>
+              <div class="timeline-time">2026/12/14 10:21 AM</div>
+            </div>
+            <div class="timeline-item active">
+              <div class="timeline-icon"></div>
+              <div class="timeline-title">MG PAY 跨國處理中</div>
+              <div class="timeline-time">約需 30 分鐘</div>
+            </div>
+            <div class="timeline-item">
+              <div class="timeline-icon"></div>
+              <div class="timeline-title" style="color: #9ca3af;">資金抵達印尼帳戶</div>
+              <div class="timeline-time">預計 11:21 AM 前到帳</div>
+            </div>
+          </div>
+
+          <div style="background: linear-gradient(135deg, #1e3a8a, #3b82f6); border-radius: 18px; padding: 20px; color: #fff; margin-top: 30px; text-align: center;">
+            <div style="font-size: 38px; margin-bottom: 6px;">🤝</div>
+            <div style="font-size: 18px; font-weight: 900; margin-bottom: 4px;">推薦好友拿 500 BP！</div>
+            <div style="font-size: 12px; opacity: 0.92; margin-bottom: 14px; line-height: 1.5;">好友使用您的邀請碼完成首匯，雙方皆可獲得 500 點回饋。</div>
+            <button style="background: #fff; color: #1e3a8a; border: none; padding: 12px; width: 100%; border-radius: 10px; font-weight: 800; display: flex; justify-content: center; align-items: center; gap: 8px; cursor: pointer;" onclick="alert('已複製邀請連結，準備分享至 WhatsApp！')">
+              <span style="font-size: 18px;">📱</span> 一鍵轉發至 WhatsApp
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= GLOBAL: SMART DRAGGABLE CHATBOT ================= -->
+    <div id="drag-support-btn" class="floating-support" title="點擊開啟智能客服，按住可拖曳移動">
+      <span style="font-size: 24px; color: #fff; pointer-events: none;">💬</span>
+    </div>
+
+    <div id="chat-widget" class="chat-widget">
+      <div class="chat-header">
+        <div>
+          <div style="font-size: 14px; font-weight: 900;">🤖 MG PAY 智能客服小幫手</div>
+          <div style="font-size: 10.5px; opacity: 0.92;">中・越・印・菲・泰 五國語言專人支援</div>
+        </div>
+        <span style="cursor: pointer; font-size: 18px; padding: 2px 6px;" onclick="closeChat()">✕</span>
+      </div>
+
+      <div id="chat-messages" class="chat-messages">
+        <div class="msg-bot">
+          您好！我是 <strong>MG PAY 智能客服</strong> 👋<br>
+          您可以直接點選下方分類的<strong>常見問答快捷鍵</strong>，或輸入關鍵字（例如：<code>限額</code>、<code>儲值</code>、<code>居留證</code>、<code>預借</code>、<code>叫車</code>），我會立刻為您解答與引導！
+        </div>
+      </div>
+
+      <div class="faq-panel">
+        <div class="faq-tabs" id="faq-tabs">
+          <div class="faq-tab active" onclick="switchFaqCategory('guide', this)">🔰 新手註冊</div>
+          <div class="faq-tab" onclick="switchFaqCategory('remit', this)">💸 跨國匯款</div>
+          <div class="faq-tab" onclick="switchFaqCategory('pocket', this)">💳 錢包儲值</div>
+          <div class="faq-tab" onclick="switchFaqCategory('mall', this)">🛍️ 生活商城</div>
+          <div class="faq-tab" onclick="switchFaqCategory('cs', this)">📞 客服權益</div>
+        </div>
+        <div class="faq-chips" id="faq-chips"></div>
+      </div>
+
+      <div class="chat-input-bar">
+        <input type="text" id="chat-input" placeholder="輸入關鍵字或問題..." onkeydown="if(event.key==='Enter') sendMsg()">
+        <button onclick="sendMsg()">傳送</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ================= 1. WALKTHROUGH SWIPEABLE CAROUSEL LOGIC (9 SLIDES) =================
+    const WT_TOTAL = 9;
+    let currentWtIdx = 0;
+
+    function updateWtUI(idx) {
+      currentWtIdx = Math.max(0, Math.min(WT_TOTAL - 1, idx));
+      const dots = document.querySelectorAll('#wt-dots .wt-dot');
+      dots.forEach((d, i) => d.classList.toggle('active', i === currentWtIdx));
+
+      const counter = document.getElementById('wt-step-counter');
+      if (counter) counter.innerText = `${currentWtIdx + 1} / ${WT_TOTAL}`;
+
+      const prevBtn = document.getElementById('wt-prev-btn');
+      const nextBtn = document.getElementById('wt-next-btn');
+      if (prevBtn) prevBtn.classList.toggle('disabled', currentWtIdx === 0);
+      if (nextBtn) nextBtn.classList.toggle('disabled', currentWtIdx === WT_TOTAL - 1);
+
+      const bottomGuide = document.getElementById('wt-bottom-guide');
+      if (bottomGuide) bottomGuide.classList.toggle('hidden', currentWtIdx === WT_TOTAL - 1);
+    }
+
+    function goWtSlide(idx, instant = false) {
+      const track = document.getElementById('wt-track');
+      if (!track) return;
+      const clamped = Math.max(0, Math.min(WT_TOTAL - 1, idx));
+      track.scrollTo({
+        left: clamped * track.clientWidth,
+        behavior: instant ? 'auto' : 'smooth'
+      });
+      updateWtUI(clamped);
+    }
+
+    function stepWtSlide(delta) {
+      goWtSlide(currentWtIdx + delta);
+    }
+
+    function replayOnboard() {
+      goTo('s-onboard');
+      setTimeout(() => goWtSlide(0, true), 20);
+    }
+
+    function goToOnboardEntry() {
+      goTo('s-onboard');
+      setTimeout(() => goWtSlide(WT_TOTAL - 1, true), 20);
+    }
+
+    // ================= 2. OFFICIAL MG PAY FAQ KNOWLEDGE BASE =================
+    const FAQ_DB = [
+      {
+        id: 'new_user',
+        cat: 'guide',
+        chip: '🙋 新用戶註冊要按哪？',
+        question: '我是新用戶要註冊要按哪個選項？',
+        keywords: ['新用戶', '新朋友', '第一次', '註冊', '按哪', '怎麼加入'],
+        answer: () => {
+          if (document.getElementById('s-onboard').classList.contains('active')) {
+            goWtSlide(WT_TOTAL - 1);
+            const pointer = document.getElementById('hand-pointer');
+            if (pointer) pointer.style.display = 'block';
+            setTimeout(() => closeChat(), 1800);
+            return "若您是第一次使用，請滑到導覽最後一頁點擊 <strong style='color:#1a56db;'>「🙋 我是新朋友，之前沒有使用過 MG PAY」</strong>！<br>我已經幫您直接滑到最後入口並標出 <strong>👇 指引小手</strong>，視窗即將自動縮小喔。";
+          }
+          return "新朋友只要 1 分鐘就能完成註冊並立即獲得 <strong>200 BP</strong>！請準備好您的台灣有效手機門號 (+886) 與基本資料即可開始。";
+        },
+        action: () => document.getElementById('s-onboard').classList.contains('active')
+          ? null
+          : { label: '🚀 立即前往註冊', target: 's-register' }
+      },
+      {
+        id: 'old_user',
+        cat: 'guide',
+        chip: '🔄 老朋友帳號怎麼轉移？',
+        question: '我之前用過舊版 MG PAY，帳號資料怎麼轉移？',
+        keywords: ['老朋友', '舊會員', '舊帳號', '轉移', '更新', '登入'],
+        answer: () => "老朋友無須重新註冊！請在導覽最後一頁點選<strong>「🤝 我是老朋友，之前已經有 MG PAY 帳號」</strong>，輸入原本的帳號密碼登入，系統會自動將您的舊帳號資料安全轉移升級至新版 MG PAY 並自動登入。",
+        action: () => ({ label: '🔐 前往舊會員登入', target: 's-login-old' })
+      },
+      {
+        id: 'remit_limit',
+        cat: 'remit',
+        chip: '💰 匯款金額有限制嗎？',
+        question: 'MG PAY 匯款金額有單筆或每月上限嗎？',
+        keywords: ['限額', '限制', '上限', '多少錢', '三萬', '五萬', '五十萬', '額度'],
+        answer: () => "依據台灣外籍移工國外小額匯兌法規，MG PAY 匯款金額上限如下：<br>• <strong>單筆上限</strong>：等值新台幣 <strong>30,000 元</strong><br>• <strong>每月累計上限</strong>：等值新台幣 <strong>50,000 元</strong><br>• <strong>每年累計上限</strong>：等值新台幣 <strong>500,000 元</strong>",
+        action: () => ({ label: '💸 前往試算匯率與匯款', target: 's-remit' })
+      },
+      {
+        id: 'remit_qual',
+        cat: 'remit',
+        chip: '🪪 匯款資格與證件？',
+        question: '誰可以使用 MG PAY 匯款？需要準備什麼證件？',
+        keywords: ['資格', '居留證', 'ARC', '證件', '審核', '誰可以', '開通'],
+        answer: () => "美家 MG PAY 匯款服務<strong>僅供合法在台外籍移工</strong>使用。<br>註冊會員並申請開通金融服務時，須<strong>上傳有效居留證 (ARC)</strong> 並通過會員審核後即可匯款（開通成功還可再賺 100 BP！）。",
+        action: () => ({ label: '🪪 前往開通金融服務', target: 's-kyc' })
+      },
+      {
+        id: 'remit_countries',
+        cat: 'remit',
+        chip: '🌏 支援哪些國家？合法嗎？',
+        question: 'MG PAY 支援匯款到哪些國家？合法安全嗎？',
+        keywords: ['國家', '印尼', '越南', '菲律賓', '泰國', '合法', '安全', '發票', '洗錢'],
+        answer: () => "MG PAY 經台灣金管會許可經營，完全合法安心：<br>• <strong>支援匯款國別</strong>：印尼 🇮🇩、越南 🇻🇳、菲律賓 🇵🇭、泰國 🇹🇭<br>• <strong>安心保障</strong>：與境外解匯銀行簽約迅速到帳、金流與資訊分流控管、配合洗錢防制規範，並<strong>依法如實開立服務費發票</strong>。",
+        action: () => ({ label: '💸 立即查看匯款頁面', target: 's-remit' })
+      },
+      {
+        id: 'wallet_topup',
+        cat: 'pocket',
+        chip: '💳 錢包有哪些儲值方式？',
+        question: 'MG PAY 錢包怎麼儲值？有哪些儲值管道？',
+        keywords: ['錢包', '儲值', '超商', '銀行', '中獎發票', '全盈', '餘額'],
+        answer: () => "<strong>MG PAY 錢包</strong>採預先儲值機制，支援 3 種便利管道存入現金，日常商店消費超方便：<br>1️⃣ <strong>超商現金儲值</strong><br>2️⃣ <strong>銀行帳戶儲值</strong><br>3️⃣ <strong>中獎發票儲值</strong><br><br><strong>操作 4 步驟：</strong><br>點選「儲值」➔ 選取儲值方式 ➔ 點選「我的錢包」➔ 即時確認<strong>全盈帳戶餘額</strong>，立即開始支付！",
+        action: null
+      },
+      {
+        id: 'salary_advance',
+        cat: 'pocket',
+        chip: '💰 小額預借工資怎麼申請？',
+        question: '請問小額預借工資要怎麼開通與使用？',
+        keywords: ['預借', '預領', '工資', '薪資', '借錢', '週轉'],
+        answer: () => "<strong>小額預借工資</strong>屬於 MG PAY 金融服務之一！只要先完成註冊並上傳有效居留證 (ARC) 通過金融服務審核，即可在首頁開啟彈性資金週轉服務。",
+        action: () => ({ label: '🪪 前往開通金融服務', target: 's-kyc' })
+      },
+      {
+        id: 'mall_bp',
+        cat: 'mall',
+        chip: '🎁 BP 點數怎麼賺跟用？',
+        question: 'BP 點數怎麼獲得？可以在商城買什麼？',
+        keywords: ['點數', 'BP', '商城', '購物', '兌換', 'eSIM', '全家', '手續費'],
+        answer: () => "<strong>BP 點數多重賺法：</strong><br>• 完成會員註冊立即送 <strong>200 BP</strong><br>• 開通金融服務再加碼送 <strong>100 BP</strong><br>• 推薦好友首匯雙方各賺 <strong>500 BP</strong><br><br>點數可直接<strong>折抵匯款手續費</strong>，或在點數商城體驗線上／線下購物與兌換好禮！",
+        action: () => ({ label: '🎁 前往點數商城', target: 's-mall' })
+      },
+      {
+        id: 'life_services',
+        cat: 'mall',
+        chip: '🚕 叫車、買門票與找工作？',
+        question: 'APP 裡可以直接叫計程車、買演唱會門票跟找工作嗎？',
+        keywords: ['叫車', '計程車', '演唱會', '門票', '買票', '找工作', '食衣住行'],
+        answer: () => "可以！註冊成為 MG PAY 會員後即可直接使用完整生活圈：<br>• <strong>🚕 APP 叫計程車</strong>：一鍵定位叫車免煩惱溝通<br>• <strong>🎟️ 買演唱會門票</strong>：休假娛樂與活動票券輕鬆搶<br>• <strong>💼 找到心儀的工作</strong>：合法優質職缺即時瀏覽媒合<br>• <strong>🏠 食衣住行一次搞定</strong>：日常優惠通通整合在首頁！",
+        action: () => ({ label: '🏠 前往首頁逛生活服務', target: 's-home' })
+      },
+      {
+        id: 'cs_contact',
+        cat: 'cs',
+        chip: '📞 聯絡專人與語言服務',
+        question: '支援哪些客服語言？公司服務專線是多少？',
+        keywords: ['電話', '專線', '聯絡', '客服', '語言', '地址', '信箱', '總公司'],
+        answer: () => "MG PAY 提供 <strong>中文、越南、印尼、菲律賓、泰國</strong>五國母語專人客服協助，並與台灣在地移工商店合作。<br><br>• <strong>台中總公司</strong>：04-3507-7388<br>• <strong>新北分公司</strong>：02-5578-6655<br>• <strong>客服信箱</strong>：service@may-god.com",
+        action: null
+      },
+      {
+        id: 'cs_rights',
+        cat: 'cs',
+        chip: '⚖️ 匯兌爭議與消保權益',
+        question: '如果匯款發生爭議，外籍移工有法律保障嗎？',
+        keywords: ['爭議', '申訴', '評議', '金管會', '消保', '金融消費者保護法', '保障'],
+        answer: () => "有的！外籍移工已納入我國<strong>《金融消費者保護法》</strong>保護對象。<br>若與經金管會許可之匯兌公司發生交易爭議，您可依法透過<strong>「財團法人金融消費評議中心 (FOI)」</strong>申請申訴及評議救濟，完整維護自身權益。",
+        action: null
+      }
+    ];
+
+    function switchFaqCategory(cat, tabEl) {
+      document.querySelectorAll('.faq-tab').forEach(t => t.classList.remove('active'));
+      if (tabEl) tabEl.classList.add('active');
+
+      const chipsContainer = document.getElementById('faq-chips');
+      if (!chipsContainer) return;
+      chipsContainer.innerHTML = '';
+
+      FAQ_DB.filter(item => item.cat === cat).forEach(item => {
+        const chip = document.createElement('div');
+        chip.className = 'faq-chip';
+        chip.innerText = item.chip;
+        chip.onclick = () => sendFaqById(item.id);
+        chipsContainer.appendChild(chip);
+      });
+    }
+
+    function sendFaqById(faqId) {
+      const item = FAQ_DB.find(f => f.id === faqId);
+      if (!item) return;
+      appendUserBubble(item.question);
+      setTimeout(() => {
+        appendBotBubble(item.answer(), item.action ? item.action() : null);
+      }, 360);
+    }
+
+    function openChatWithFaq(faqId) {
+      const chat = document.getElementById('chat-widget');
+      if (chat) chat.style.display = 'flex';
+      sendFaqById(faqId);
+    }
+
+    function appendUserBubble(text) {
+      const chatMessages = document.getElementById('chat-messages');
+      if (!chatMessages) return;
+      const div = document.createElement('div');
+      div.className = 'msg-user';
+      div.innerText = text;
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function appendBotBubble(htmlContent, actionObj) {
+      const chatMessages = document.getElementById('chat-messages');
+      if (!chatMessages) return;
+      const div = document.createElement('div');
+      div.className = 'msg-bot';
+      div.innerHTML = htmlContent;
+
+      if (actionObj && actionObj.target) {
+        const br = document.createElement('br');
+        const btn = document.createElement('button');
+        btn.className = 'bot-action-btn';
+        btn.innerText = actionObj.label;
+        btn.onclick = () => {
+          closeChat();
+          goTo(actionObj.target);
+        };
+        div.appendChild(br);
+        div.appendChild(btn);
+      }
+
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function sendMsg(text) {
+      const input = document.getElementById('chat-input');
+      const msg = (text || (input ? input.value : '')).trim();
+      if (!msg) return;
+
+      appendUserBubble(msg);
+      if (input) input.value = '';
+
+      setTimeout(() => {
+        const lower = msg.toLowerCase();
+        let matched = null;
+        for (const item of FAQ_DB) {
+          if (item.keywords.some(k => lower.includes(k.toLowerCase()))) {
+            matched = item;
+            break;
+          }
+        }
+
+        if (matched) {
+          appendBotBubble(matched.answer(), matched.action ? matched.action() : null);
+        } else {
+          appendBotBubble(
+            "收到您的問題！您可以先點擊下方分類快捷鍵查看常見解答，或直接撥打美家人力專線 <strong>04-3507-7388</strong>，由五國母語專人為您服務。",
+            null
+          );
+        }
+      }, 420);
+    }
+
+    function toggleChat() {
+      const chat = document.getElementById('chat-widget');
+      if (chat) chat.style.display = (chat.style.display === 'flex') ? 'none' : 'flex';
+    }
+
+    function closeChat() {
+      const chat = document.getElementById('chat-widget');
+      if (chat) chat.style.display = 'none';
+    }
+
+    // ================= 3. GLOBAL NAVIGATION =================
+    function goTo(screenId) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      const target = document.getElementById(screenId);
+      if (target) {
+        target.classList.add('active');
+        const contentArea = target.querySelector('.content');
+        if (contentArea) contentArea.scrollTop = 0;
+      }
+      const themeMeta = document.getElementById('theme-color-meta');
+      if (themeMeta) {
+        themeMeta.setAttribute('content', screenId === 's-remit-success' ? '#10b981' : '#ffffff');
+      }
+
+      if (screenId === 's-service-intro') {
+        startIntroLoop(0);
+      } else {
+        stopIntroLoop();
+      }
+
+      if (screenId === 's-otp') {
+        setTimeout(startOtpTimer, 120);
+      } else if (otpInterval) {
+        clearInterval(otpInterval);
+      }
+    }
+
+    // ================= 4. SINGLE-PAGE LOADING SERVICE INTRO CAROUSEL =================
+    let introTimer = null;
+    let currentIntroIdx = 0;
+
+    function renderIntroSlide(idx) {
+      currentIntroIdx = idx;
+      const stage = document.getElementById('loading-stage');
+      const s0 = document.getElementById('intro-slide-0');
+      const s1 = document.getElementById('intro-slide-1');
+      const b0 = document.getElementById('lbar-0');
+      const b1 = document.getElementById('lbar-1');
+      const p0 = document.getElementById('pill-life');
+      const p1 = document.getElementById('pill-fin');
+      const label = document.getElementById('intro-loading-label');
+
+      b0.className = 'loading-bar-fill';
+      b1.className = 'loading-bar-fill';
+      void b0.offsetWidth;
+
+      if (idx === 0) {
+        stage.className = 'loading-stage theme-life';
+        s0.classList.add('active');
+        s1.classList.remove('active');
+        b0.classList.add('running');
+        p0.className = 'dual-pill active-life';
+        p1.className = 'dual-pill';
+        label.innerText = 'LOADING 01 / 02・生活服務';
+      } else {
+        stage.className = 'loading-stage theme-fin';
+        s0.classList.remove('active');
+        s1.classList.add('active');
+        b0.classList.add('done');
+        b1.classList.add('running');
+        p0.className = 'dual-pill';
+        p1.className = 'dual-pill active-fin';
+        label.innerText = 'LOADING 02 / 02・金融服務';
+      }
+    }
+
+    function startIntroLoop(startIdx = 0) {
+      stopIntroLoop();
+      renderIntroSlide(startIdx);
+      introTimer = setInterval(() => {
+        renderIntroSlide(currentIntroIdx === 0 ? 1 : 0);
+      }, 4000);
+    }
+
+    function stopIntroLoop() {
+      if (introTimer) {
+        clearInterval(introTimer);
+        introTimer = null;
+      }
+    }
+
+    function setIntroSlide(idx) { startIntroLoop(idx); }
+    function nextIntroSlide() { startIntroLoop(currentIntroIdx === 0 ? 1 : 0); }
+
+    // ================= 5. FORMS, MODALS & TRANSFER =================
+    function toggleModal(modalId) {
+      const modal = document.getElementById(modalId);
+      if (modal) modal.classList.toggle('active');
+    }
+
+    function selectCountry(flag, name) {
+      document.getElementById('selected-flag').innerText = flag;
+      document.getElementById('selected-country').innerText = name;
+      toggleModal('countryModal');
+    }
+
+    function selectDoc(docId) {
+      document.querySelectorAll('.doc-option').forEach(el => {
+        el.classList.remove('selected');
+        const check = el.querySelector('.check-mark');
+        if (check) check.style.color = 'transparent';
+      });
+      const selected = document.getElementById(docId);
+      if (selected) {
+        selected.classList.add('selected');
+        const check = selected.querySelector('.check-mark');
+        if (check) check.style.color = '#1a56db';
+      }
+    }
+
+    function startTransfer() {
+      const overlay = document.getElementById('transfer-overlay');
+      const anim1 = document.getElementById('transfer-anim-1');
+      const anim2 = document.getElementById('transfer-anim-2');
+      if (overlay && anim1 && anim2) {
+        overlay.style.display = 'flex';
+        anim1.style.display = 'flex';
+        anim2.style.display = 'none';
+        setTimeout(() => {
+          anim1.style.display = 'none';
+          anim2.style.display = 'flex';
+          setTimeout(() => {
+            overlay.style.display = 'none';
+            goTo('s-home');
+          }, 2200);
+        }, 2500);
+      }
+    }
+
+    // ================= 6. OTP LOGIC (20s TIMER + SMS + VALIDATION) =================
+    let otpInterval = null;
+    let currentValidOtp = "471926";
+    let smsHideTimeout = null;
+
+    function startOtpTimer() {
+      let timeLeft = 20;
+      if (otpInterval) clearInterval(otpInterval);
+      if (smsHideTimeout) clearTimeout(smsHideTimeout);
+
+      const container = document.getElementById('otp-resend-container');
+      const otpInputs = document.querySelectorAll('.otp-input');
+
+      otpInputs.forEach(input => {
+        input.value = '';
+        input.style.borderColor = '#e5e7eb';
+      });
+
+      const errorMsg = document.getElementById('otp-error-msg');
+      if (errorMsg) errorMsg.style.opacity = '0';
+      if (otpInputs.length > 0) otpInputs[0].focus();
+
+      currentValidOtp = Math.floor(100000 + Math.random() * 900000).toString();
+      const dynCode = document.getElementById('dynamic-otp-code');
+      if (dynCode) dynCode.innerText = currentValidOtp;
+
+      const notif = document.getElementById('sms-notification');
+      if (notif) {
+        notif.style.top = '14px';
+        smsHideTimeout = setTimeout(() => { notif.style.top = '-120px'; }, 4500);
+      }
+
+      if (container) {
+        container.innerHTML = `沒有收到？ <span id="resend-timer" style="color: #ef4444;">${timeLeft}s</span> 後重新傳送驗證碼`;
+        otpInterval = setInterval(() => {
+          timeLeft--;
+          if (timeLeft <= 0) {
+            clearInterval(otpInterval);
+            container.innerHTML = `<span style="color: #1a56db; font-weight: 800; cursor: pointer; text-decoration: underline;" onclick="startOtpTimer()">重新傳送驗證碼</span>`;
+          } else {
+            const timerSpan = document.getElementById('resend-timer');
+            if (timerSpan) timerSpan.innerText = timeLeft + 's';
+          }
+        }, 1000);
+      }
+    }
+
+    function verifyOtp() {
+      const inputs = document.querySelectorAll('.otp-input');
+      let enteredOtp = "";
+      inputs.forEach(input => enteredOtp += input.value);
+      const errorMsg = document.getElementById('otp-error-msg');
+
+      if (enteredOtp === currentValidOtp) {
+        if (errorMsg) errorMsg.style.opacity = '0';
+        inputs.forEach(input => input.style.borderColor = '#10b981');
+        setTimeout(() => goTo('s-reg-success'), 300);
+      } else {
+        if (errorMsg) errorMsg.style.opacity = '1';
+        inputs.forEach(input => {
+          input.style.borderColor = '#ef4444';
+          input.classList.add('shake');
+        });
+        setTimeout(() => {
+          inputs.forEach(input => input.classList.remove('shake'));
+        }, 450);
+      }
+    }
+
+    // ================= 7. INIT ON LOAD =================
+    let splashHoldTimer = null;
+    let splashHideTimer = null;
+    let splashStarted = false;
+
+    function startInkSplashExit() {
+      const splash = document.getElementById('s-splash');
+      if (!splash || splash.classList.contains('hidden')) return;
+      splash.classList.add('ink-exit');
+      setTimeout(() => {
+        splash.classList.add('screen-exit');
+      }, 550);
+      if (splashHideTimer) clearTimeout(splashHideTimer);
+      splashHideTimer = setTimeout(() => {
+        splash.classList.add('hidden');
+      }, 1150);
+    }
+
+    function showSplashThenOnboard() {
+      if (splashStarted) return;
+      const splash = document.getElementById('s-splash');
+      if (!splash) return;
+      splashStarted = true;
+      splash.classList.remove('hidden', 'ink-exit', 'screen-exit');
+      if (splashHoldTimer) clearTimeout(splashHoldTimer);
+      if (splashHideTimer) clearTimeout(splashHideTimer);
+      // Display for ~4.35s (including ink entrance & calm hold), then 1.15s ink-wash exit => ~5.5s total
+      splashHoldTimer = setTimeout(() => {
+        startInkSplashExit();
+      }, 4350);
+    }
+
+    // Start splash countdown immediately when DOM is ready (do NOT wait for heavy GIFs on window.load)
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', showSplashThenOnboard);
+    } else {
+      showSplashThenOnboard();
+    }
+
+    window.addEventListener('load', () => {
+      showSplashThenOnboard();
+      // A. Initialize default FAQ quick-reply chips
+      const firstTab = document.querySelector('#faq-tabs .faq-tab');
+      switchFaqCategory('guide', firstTab);
+
+      // B. Walkthrough Track: Sync Scroll + Desktop Mouse Drag-to-Swipe
+      const wtTrack = document.getElementById('wt-track');
+      if (wtTrack) {
+        let scrollSyncTimer = null;
+        wtTrack.addEventListener('scroll', () => {
+          clearTimeout(scrollSyncTimer);
+          scrollSyncTimer = setTimeout(() => {
+            if (wtTrack.clientWidth > 0) {
+              const idx = Math.round(wtTrack.scrollLeft / wtTrack.clientWidth);
+              updateWtUI(idx);
+            }
+          }, 50);
+        });
+
+        let wtMouseDown = false;
+        let wtStartX = 0;
+        let wtStartScroll = 0;
+        wtTrack.addEventListener('mousedown', (e) => {
+          if (e.target.closest('button') || e.target.closest('.wt-next-step-line')) return;
+          wtMouseDown = true;
+          wtStartX = e.clientX;
+          wtStartScroll = wtTrack.scrollLeft;
+          wtTrack.style.scrollBehavior = 'auto';
+        });
+        window.addEventListener('mousemove', (e) => {
+          if (!wtMouseDown) return;
+          const dx = e.clientX - wtStartX;
+          wtTrack.scrollLeft = wtStartScroll - dx;
+        });
+        window.addEventListener('mouseup', (e) => {
+          if (!wtMouseDown) return;
+          wtMouseDown = false;
+          wtTrack.style.scrollBehavior = 'smooth';
+          const dx = e.clientX - wtStartX;
+          if (dx < -45) goWtSlide(currentWtIdx + 1);
+          else if (dx > 45) goWtSlide(currentWtIdx - 1);
+          else goWtSlide(currentWtIdx);
+        });
+      }
+
+      // C. OTP Input Handling (No double-input bug + Paste support)
+      const otpInputs = document.querySelectorAll('.otp-input');
+      otpInputs.forEach((input, index) => {
+        input.addEventListener('paste', (e) => {
+          e.preventDefault();
+          const pasteData = (e.clipboardData || window.clipboardData).getData('text').replace(/[^0-9]/g, '');
+          if (pasteData) {
+            let currIdx = index;
+            for (const char of pasteData) {
+              if (currIdx < otpInputs.length) {
+                otpInputs[currIdx].value = char;
+                otpInputs[currIdx].style.borderColor = '#1a56db';
+                if (currIdx < otpInputs.length - 1) otpInputs[currIdx + 1].focus();
+                else otpInputs[currIdx].blur();
+                currIdx++;
+              }
+            }
+            const err = document.getElementById('otp-error-msg');
+            if (err) err.style.opacity = '0';
+          }
+        });
+
+        input.addEventListener('input', (e) => {
+          const val = e.target.value.replace(/[^0-9]/g, '');
+          input.value = val.slice(0, 1);
+          input.style.borderColor = '#1a56db';
+          const err = document.getElementById('otp-error-msg');
+          if (err) err.style.opacity = '0';
+        });
+
+        input.addEventListener('keyup', (e) => {
+          if (e.key !== 'Backspace' && input.value.length === 1 && index < otpInputs.length - 1) {
+            otpInputs[index + 1].focus();
+          }
+        });
+
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Backspace') {
+            if (input.value === '' && index > 0) {
+              otpInputs[index - 1].focus();
+              otpInputs[index - 1].value = '';
+            } else {
+              input.value = '';
+            }
+          }
+        });
+
+        input.addEventListener('focus', () => input.select());
+      });
+
+      // D. Auto-play Home Ad Carousel ONLY (Walkthrough is manual swipe)
+      setInterval(() => {
+        const container = document.getElementById('home-carousel');
+        if (!container || container.offsetParent === null) return;
+        const maxScroll = container.scrollWidth - container.clientWidth;
+        if (maxScroll <= 5) return;
+
+        const nextLeft = (container.scrollLeft >= maxScroll - 10) ? 0 : container.scrollLeft + container.clientWidth;
+        container.scrollTo({ left: nextLeft, behavior: 'smooth' });
+
+        const dots = document.querySelectorAll('#home-dots .c-dot');
+        const activeIdx = nextLeft === 0 ? 0 : 1;
+        dots.forEach((d, i) => d.classList.toggle('active', i === activeIdx));
+      }, 3200);
+
+      // E. Bulletproof Pointer-Event Drag vs Click for Floating Support Button
+      const dragBtn = document.getElementById('drag-support-btn');
+      const device = document.getElementById('device-container');
+      if (dragBtn && device) {
+        let isDragging = false;
+        let pointerDown = false;
+        let startX = 0, startY = 0, initLeft = 0, initTop = 0;
+
+        dragBtn.addEventListener('pointerdown', (e) => {
+          pointerDown = true;
+          isDragging = false;
+          startX = e.clientX;
+          startY = e.clientY;
+          initLeft = dragBtn.offsetLeft;
+          initTop = dragBtn.offsetTop;
+          dragBtn.setPointerCapture(e.pointerId);
+        });
+
+        dragBtn.addEventListener('pointermove', (e) => {
+          if (!pointerDown) return;
+          const dx = e.clientX - startX;
+          const dy = e.clientY - startY;
+          if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+            isDragging = true;
+          }
+          if (isDragging) {
+            const maxX = device.clientWidth - dragBtn.offsetWidth - 8;
+            const maxY = device.clientHeight - dragBtn.offsetHeight - 8;
+            const clampedX = Math.max(8, Math.min(maxX, initLeft + dx));
+            const clampedY = Math.max(46, Math.min(maxY, initTop + dy));
+            dragBtn.style.left = clampedX + 'px';
+            dragBtn.style.top = clampedY + 'px';
+            dragBtn.style.right = 'auto';
+            dragBtn.style.bottom = 'auto';
+          }
+        });
+
+        dragBtn.addEventListener('pointerup', (e) => {
+          if (!pointerDown) return;
+          pointerDown = false;
+          if (dragBtn.hasPointerCapture(e.pointerId)) {
+            dragBtn.releasePointerCapture(e.pointerId);
+          }
+          if (!isDragging) {
+            toggleChat();
+          }
+        });
+
+        dragBtn.addEventListener('pointercancel', () => {
+          pointerDown = false;
+          isDragging = false;
+        });
+      }
+    });
+
+    // ================= 8. PWA SERVICE WORKER & INSTALL PROMPT =================
+    let deferredPwaPrompt = null;
+
+    function isStandalonePwa() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function isIosDevice() {
+      return /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+    }
+
+    function dismissPwaBar() {
+      const bar = document.getElementById('pwa-install-bar');
+      if (bar) bar.classList.remove('show');
+    }
+
+    async function triggerPwaInstall() {
+      if (deferredPwaPrompt) {
+        deferredPwaPrompt.prompt();
+        const choice = await deferredPwaPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          dismissPwaBar();
+        }
+        deferredPwaPrompt = null;
+      } else if (isIosDevice()) {
+        alert('iPhone 安裝步驟：\n1. 點擊下方 Safari 的「分享」圖示 (↑)\n2. 往下滑點選「加入主畫面」\n3. 按右上角「新增」即完成！');
+      } else {
+        alert('請點擊瀏覽器右上角選單 (⋮) ➔「安裝應用程式」或「加到主畫面」即可全螢幕體驗！');
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+      if (!isStandalonePwa()) {
+        const bar = document.getElementById('pwa-install-bar');
+        if (bar) bar.classList.add('show');
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      dismissPwaBar();
+      deferredPwaPrompt = null;
+    });
+
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    window.addEventListener('load', () => {
+      if (isIosDevice() && !isStandalonePwa()) {
+        const bar = document.getElementById('pwa-install-bar');
+        const txt = document.getElementById('pwa-install-text');
+        const btn = document.getElementById('pwa-install-btn');
+        if (bar && txt && btn) {
+          txt.innerText = '📲 加到 iPhone 主畫面，全螢幕體驗 APP';
+          btn.innerText = '教學';
+          bar.classList.add('show');
+        }
+      }
+    });
+  </script>
+</body>
+</html>
