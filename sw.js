@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mgpay-pwa-v1';
+const CACHE_NAME = 'mgpay-pwa-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
