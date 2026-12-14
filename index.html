@@ -32,6 +32,77 @@
   .pwa-install-btn { background: #1a56db; color: #fff; border: none; border-radius: 99px; padding: 5px 12px; font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
   .pwa-install-close { background: transparent; border: none; color: #64748b; font-size: 15px; font-weight: 800; cursor: pointer; padding: 2px 4px; }
 
+  /* ================= APP LAUNCH SPLASH SCREEN ================= */
+  .splash-screen {
+    position: absolute;
+    inset: 0;
+    background: #ffffff;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    opacity: 1;
+    transition: opacity 0.45s ease;
+  }
+  .splash-screen.fade-out {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .splash-screen.hidden {
+    display: none;
+  }
+  .splash-logo-badge {
+    width: 84px;
+    height: 84px;
+    border-radius: 24px;
+    background: #1a56db;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 12px 28px rgba(26, 86, 219, 0.2);
+    margin-bottom: 18px;
+  }
+  .splash-logo-mg {
+    font-size: 31px;
+    font-weight: 900;
+    font-style: italic;
+    color: #ffffff;
+    line-height: 1;
+    letter-spacing: -0.5px;
+  }
+  .splash-logo-pay-pill {
+    margin-top: 5px;
+    background: #ffffff;
+    color: #1a56db;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    padding: 2px 11px;
+    border-radius: 99px;
+    line-height: 1.2;
+  }
+  .splash-brand-wordmark {
+    font-size: 32px;
+    font-weight: 900;
+    font-style: italic;
+    color: #1a56db;
+    letter-spacing: 0.6px;
+    line-height: 1.15;
+    margin: 0;
+  }
+  .splash-welcome-text {
+    margin-top: 14px;
+    font-size: 18px;
+    font-weight: 800;
+    color: #1a56db;
+    letter-spacing: 1.5px;
+    line-height: 1.4;
+  }
+
   /* Screens */
   .screen { display: none; flex-direction: column; height: 100%; width: 100%; position: absolute; top: 0; left: 0; background: #fff; z-index: 1; }
   .screen.bg-gray { background: #f8fafc; }
@@ -299,6 +370,16 @@
 </head>
 <body>
   <div class="device" id="device-container">
+
+    <!-- ================= SCREEN 0: STATIC LAUNCH SPLASH SCREEN ================= -->
+    <div id="s-splash" class="splash-screen" onclick="dismissSplash(true)">
+      <div class="splash-logo-badge" aria-hidden="true">
+        <span class="splash-logo-mg">MG</span>
+        <span class="splash-logo-pay-pill">PAY</span>
+      </div>
+      <div class="splash-brand-wordmark">MG PAY</div>
+      <div class="splash-welcome-text">歡迎使用 MG PAY</div>
+    </div>
 
     <!-- ================= SCREEN 1: 8-GIF SWIPEABLE APP WALKTHROUGH ================= -->
     <div id="s-onboard" class="screen active">
@@ -1559,7 +1640,37 @@
     }
 
     // ================= 7. INIT ON LOAD =================
+    let splashTimer = null;
+    function dismissSplash(immediate = false) {
+      const splash = document.getElementById('s-splash');
+      if (!splash || splash.classList.contains('hidden')) return;
+      if (splashTimer) {
+        clearTimeout(splashTimer);
+        splashTimer = null;
+      }
+      if (immediate) {
+        splash.classList.add('hidden');
+      } else {
+        splash.classList.add('fade-out');
+        setTimeout(() => {
+          splash.classList.add('hidden');
+        }, 460);
+      }
+    }
+
+    function showSplashThenOnboard() {
+      const splash = document.getElementById('s-splash');
+      if (!splash) return;
+      splash.classList.remove('hidden', 'fade-out');
+      if (splashTimer) clearTimeout(splashTimer);
+      splashTimer = setTimeout(() => {
+        dismissSplash(false);
+      }, 2000);
+    }
+
     window.addEventListener('load', () => {
+      // Trigger static MG PAY splash screen on initial launch
+      showSplashThenOnboard();
       // A. Initialize default FAQ quick-reply chips
       const firstTab = document.querySelector('#faq-tabs .faq-tab');
       switchFaqCategory('guide', firstTab);
